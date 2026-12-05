@@ -2,13 +2,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError, ARTICLES, getQuestions, submitAnswer } from "../api";
 import type { AnswerResult, Article, Question, User } from "../api";
+import { formatClock, formatSeconds } from "../format";
 import type { RoundSettings } from "../settings";
 import { ARTICLE_STYLES } from "../theme";
 
 const AUTO_ADVANCE_MS = 900;
+const CLOCK_TICK_MS = 250;
 
 type Phase =
   | "loading"
+  | "ready"
   | "asking"
   | "checking"
   | "feedback"
@@ -19,6 +22,12 @@ type Phase =
 type MissedWord = {
   german: string;
   article: Article;
+};
+
+type RoundResult = {
+  correct: number;
+  total: number;
+  timeMs: number;
 };
 
 type Props = {
@@ -42,8 +51,18 @@ export default function QuizScreen({
   const [correctCount, setCorrectCount] = useState(0);
   const [missed, setMissed] = useState<MissedWord[]>([]);
   const [errorMessage, setErrorMessage] = useState("");
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [responseTimes, setResponseTimes] = useState<number[]>([]);
+  const [lastRound, setLastRound] = useState<RoundResult | null>(null);
+  const [visible, setVisible] = useState(!document.hidden);
 
   const questionShownAt = useRef(0);
+
+  const inRound =
+    phase === "asking" || phase === "checking" || phase === "feedback";
+
+  // The clock and the answer timer stop while the tab or the app is hidden.
+  const running = inRound && active && visible;
 
   const handleError = useCallback(
     (error: unknown) => {
@@ -67,6 +86,8 @@ export default function QuizScreen({
     setResult(null);
     setCorrectCount(0);
     setMissed([]);
+    setElapsedMs(0);
+    setResponseTimes([]);
 
     try {
       const loaded = await getQuestions(settings.size, settings.levels);
@@ -77,24 +98,71 @@ export default function QuizScreen({
       }
 
       setQuestions(loaded);
-      questionShownAt.current = performance.now();
-      setPhase("asking");
+      setPhase("ready");
     } catch (error) {
       handleError(error);
     }
   }, [handleError, settings]);
 
-  // A new round starts on first load and whenever the settings change.
+  // A new round is prepared on first load and whenever the settings change.
   useEffect(() => {
     void loadRound();
   }, [loadRound]);
 
-  // Don't count the time spent on another tab as thinking time.
   useEffect(() => {
-    if (active) {
+    function handleVisibility() {
+      setVisible(!document.hidden);
+    }
+
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
+
+  // Don't count time spent away from the question as thinking time.
+  useEffect(() => {
+    if (active && visible) {
       questionShownAt.current = performance.now();
     }
-  }, [active]);
+  }, [active, visible]);
+
+  // Round clock.
+  useEffect(() => {
+    if (!running) {
+      return;
+    }
+
+    let last = performance.now();
+
+    const timer = setInterval(() => {
+      const now = performance.now();
+      const delta = now - last;
+
+      last = now;
+      setElapsedMs((value) => value + delta);
+    }, CLOCK_TICK_MS);
+
+    return () => clearInterval(timer);
+  }, [running]);
+
+  // Remember the finished round for the start screen.
+  useEffect(() => {
+    if (phase === "done") {
+      setLastRound({
+        correct: correctCount,
+        total: questions.length,
+        timeMs: elapsedMs,
+      });
+    }
+  }, [phase, correctCount, questions.length, elapsedMs]);
+
+  function startRound() {
+    setElapsedMs(0);
+    questionShownAt.current = performance.now();
+    setPhase("asking");
+  }
 
   const next = useCallback(() => {
     if (index + 1 >= questions.length) {
@@ -135,6 +203,7 @@ export default function QuizScreen({
       const answer = await submitAnswer(question.word_id, article, responseMs);
 
       setResult(answer);
+      setResponseTimes((list) => [...list, responseMs]);
 
       if (answer.is_correct) {
         setCorrectCount((count) => count + 1);
@@ -157,6 +226,10 @@ export default function QuizScreen({
   const question = questions[index];
   const showContinue = phase === "feedback" && result !== null && !result.is_correct;
   const levelLabel = settings.levels.length > 0 ? settings.levels.join(", ") : "All levels";
+  const averageMs =
+    responseTimes.length > 0
+      ? responseTimes.reduce((sum, value) => sum + value, 0) / responseTimes.length
+      : null;
 
   function buttonClasses(article: Article): string {
     const base =
@@ -177,7 +250,16 @@ export default function QuizScreen({
     <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-5 pt-4 pb-5">
       <header className="flex items-center justify-between text-sm text-stone-500 dark:text-stone-400">
         <span>Hallo, {user.display_name}</span>
-        <span>{levelLabel}</span>
+        {inRound ? (
+          <span
+            className="font-semibold tabular-nums text-stone-900 dark:text-stone-50"
+            aria-label="Round time"
+          >
+            {formatClock(elapsedMs)}
+          </span>
+        ) : (
+          <span>{levelLabel}</span>
+        )}
       </header>
 
       <div
@@ -223,6 +305,35 @@ export default function QuizScreen({
         </main>
       )}
 
+      {phase === "ready" && (
+        <>
+          <main className="flex flex-1 flex-col items-center justify-center text-center">
+            <h2 className="text-5xl font-bold">Ready?</h2>
+            <p className="mt-4 text-lg text-stone-500 dark:text-stone-400">
+              {total} words · {levelLabel}
+            </p>
+            <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+              The clock starts when you tap Start.
+            </p>
+
+            {lastRound && (
+              <p className="mt-8 rounded-xl bg-stone-100 px-4 py-2 text-sm dark:bg-stone-900">
+                Last round: <strong>{lastRound.correct}/{lastRound.total}</strong> in{" "}
+                <strong>{formatClock(lastRound.timeMs)}</strong>
+              </p>
+            )}
+          </main>
+
+          <button
+            type="button"
+            onClick={startRound}
+            className="h-24 rounded-2xl bg-der text-3xl font-bold text-white shadow-sm active:scale-95"
+          >
+            Start
+          </button>
+        </>
+      )}
+
       {phase === "done" && (
         <main className="flex flex-1 flex-col items-center justify-center text-center">
           <p className="text-sm uppercase tracking-widest text-stone-500 dark:text-stone-400">
@@ -236,8 +347,19 @@ export default function QuizScreen({
             {Math.round((correctCount / total) * 100)}% correct
           </p>
 
+          <div className="mt-6 grid w-full grid-cols-2 gap-3">
+            <div className="rounded-2xl bg-stone-100 p-4 dark:bg-stone-900">
+              <p className="text-2xl font-bold tabular-nums">{formatClock(elapsedMs)}</p>
+              <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">Total time</p>
+            </div>
+            <div className="rounded-2xl bg-stone-100 p-4 dark:bg-stone-900">
+              <p className="text-2xl font-bold tabular-nums">{formatSeconds(averageMs)}</p>
+              <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">Per word</p>
+            </div>
+          </div>
+
           {missed.length > 0 && (
-            <ul className="mt-8 w-full space-y-2 text-left">
+            <ul className="mt-6 w-full space-y-2 text-left">
               {missed.map((word) => (
                 <li
                   key={word.german}
@@ -266,66 +388,65 @@ export default function QuizScreen({
         </main>
       )}
 
-      {(phase === "asking" || phase === "checking" || phase === "feedback") &&
-        question && (
-          <>
-            <main className="flex flex-1 flex-col items-center justify-center py-6 text-center">
-              <p className="text-sm text-stone-500 dark:text-stone-400">
-                {index + 1} / {total}
-                {question.level ? ` · ${question.level}` : ""}
-              </p>
+      {inRound && question && (
+        <>
+          <main className="flex flex-1 flex-col items-center justify-center py-6 text-center">
+            <p className="text-sm text-stone-500 dark:text-stone-400">
+              {index + 1} / {total}
+              {question.level ? ` · ${question.level}` : ""}
+            </p>
 
-              <h2
-                lang="de"
-                className="mt-4 max-w-full text-5xl font-bold hyphens-auto break-words"
-              >
-                {question.german}
-              </h2>
+            <h2
+              lang="de"
+              className="mt-4 max-w-full text-5xl font-bold hyphens-auto break-words"
+            >
+              {question.german}
+            </h2>
 
-              <div
-                className="mt-8 flex min-h-16 items-center justify-center"
-                aria-live="polite"
-              >
-                {phase === "feedback" && result && (
-                  <p className="flex items-center gap-2 text-xl font-semibold">
-                    <span>{result.is_correct ? "Richtig!" : "Not quite:"}</span>
-                    <span
-                      className={`rounded-lg px-2.5 py-0.5 ${ARTICLE_STYLES[result.correct_article]}`}
-                    >
-                      {result.correct_article}
-                    </span>
-                    <span lang="de">{result.german}</span>
-                  </p>
-                )}
-              </div>
-            </main>
-
-            {showContinue ? (
-              <button
-                type="button"
-                onClick={next}
-                className="h-24 rounded-2xl bg-stone-900 text-2xl font-bold text-white active:scale-95 dark:bg-stone-100 dark:text-stone-900"
-              >
-                Continue
-              </button>
-            ) : (
-              <div className="grid grid-cols-3 gap-3">
-                {ARTICLES.map((article) => (
-                  <button
-                    key={article}
-                    type="button"
-                    disabled={phase !== "asking"}
-                    onClick={() => void choose(article)}
-                    className={buttonClasses(article)}
-                    aria-pressed={chosen === article}
+            <div
+              className="mt-8 flex min-h-16 items-center justify-center"
+              aria-live="polite"
+            >
+              {phase === "feedback" && result && (
+                <p className="flex items-center gap-2 text-xl font-semibold">
+                  <span>{result.is_correct ? "Richtig!" : "Not quite:"}</span>
+                  <span
+                    className={`rounded-lg px-2.5 py-0.5 ${ARTICLE_STYLES[result.correct_article]}`}
                   >
-                    {article}
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
-        )}
+                    {result.correct_article}
+                  </span>
+                  <span lang="de">{result.german}</span>
+                </p>
+              )}
+            </div>
+          </main>
+
+          {showContinue ? (
+            <button
+              type="button"
+              onClick={next}
+              className="h-24 rounded-2xl bg-stone-900 text-2xl font-bold text-white active:scale-95 dark:bg-stone-100 dark:text-stone-900"
+            >
+              Continue
+            </button>
+          ) : (
+            <div className="grid grid-cols-3 gap-3">
+              {ARTICLES.map((article) => (
+                <button
+                  key={article}
+                  type="button"
+                  disabled={phase !== "asking"}
+                  onClick={() => void choose(article)}
+                  className={buttonClasses(article)}
+                  aria-pressed={chosen === article}
+                >
+                  {article}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
