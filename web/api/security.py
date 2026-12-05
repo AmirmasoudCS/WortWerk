@@ -1,59 +1,91 @@
-from pydantic import BaseModel, Field
+import hashlib
+import hmac
+import os
+import secrets
+import time
+
+from config.paths import DATA
 
 
-class RegisterRequest(BaseModel):
-    """Body of a profile registration request."""
+SECRET_FILE = DATA / "secret.key"
+TOKEN_LIFETIME_SECONDS = 30 * 24 * 60 * 60
 
-    username: str
-    password: str
-    display_name: str | None = None
+_secret: bytes | None = None
 
 
-class LoginRequest(BaseModel):
-    """Body of a login request."""
+def _get_secret() -> bytes:
+    """Return the token signing secret.
 
-    username: str
-    password: str
-
-
-class UserOut(BaseModel):
-    """Public information about a user profile."""
-
-    id: int
-    username: str
-    display_name: str
-
-
-class AuthResponse(BaseModel):
-    """Session token and the profile it belongs to."""
-
-    token: str
-    user: UserOut
-
-
-class QuestionOut(BaseModel):
-    """One article question.
-
-    The correct article and the English translation are
-    deliberately not included.
+    Uses the WORTWERK_SECRET environment variable when set,
+    otherwise a key file that is created on first use.
     """
 
-    word_id: int
-    german: str
-    level: str | None
+    global _secret
+
+    if _secret is not None:
+        return _secret
+
+    from_env = os.environ.get("WORTWERK_SECRET")
+
+    if from_env:
+        _secret = from_env.encode("utf-8")
+        return _secret
+
+    if not SECRET_FILE.exists():
+        SECRET_FILE.parent.mkdir(parents=True, exist_ok=True)
+        SECRET_FILE.write_text(
+            secrets.token_hex(32),
+            encoding="utf-8",
+        )
+
+    _secret = (
+        SECRET_FILE.read_text(encoding="utf-8")
+        .strip()
+        .encode("utf-8")
+    )
+
+    return _secret
 
 
-class AnswerRequest(BaseModel):
-    """Body of an answer submission."""
+def _sign(payload: str) -> str:
+    """Return the HMAC signature of a token payload."""
 
-    word_id: int
-    article: str
-    response_ms: int | None = Field(default=None, ge=0, le=600_000)
+    return hmac.new(
+        _get_secret(),
+        payload.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
 
 
-class AnswerResponse(BaseModel):
-    """Result of a submitted answer."""
+def create_token(user_id: int) -> str:
+    """Create a signed session token for a user."""
 
-    is_correct: bool
-    correct_article: str
-    german: str
+    expires_at = int(time.time()) + TOKEN_LIFETIME_SECONDS
+    payload = f"{user_id}.{expires_at}"
+
+    return f"{payload}.{_sign(payload)}"
+
+
+def verify_token(token: str) -> int | None:
+    """Return the user ID for a valid, unexpired token, otherwise None."""
+
+    parts = token.split(".")
+
+    if len(parts) != 3:
+        return None
+
+    user_id, expires_at, signature = parts
+
+    if not hmac.compare_digest(
+        signature,
+        _sign(f"{user_id}.{expires_at}"),
+    ):
+        return None
+
+    try:
+        if int(expires_at) < time.time():
+            return None
+
+        return int(user_id)
+    except ValueError:
+        return None
