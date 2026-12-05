@@ -1,0 +1,204 @@
+from src.database.database import Database
+from src.vocabulary.repository import InvalidArticleError
+from config.constants import VALID_ARTICLES, VALID_LEVELS
+
+MASTERY_STREAK = 3
+
+
+class WordNotFoundError(Exception):
+    """Raised when a vocabulary word does not exist."""
+
+
+class ProgressRepository:
+    """Handles per-user article practice progress."""
+
+    def __init__(self, db: Database):
+        self.db = db
+
+    def record_attempt(
+        self,
+        user_id: int,
+        word_id: int,
+        chosen_article: str,
+        response_ms: int | None = None,
+    ) -> dict:
+        """Record one article answer and return the result.
+
+        The result contains the correct article so the
+        client can show feedback.
+        """
+
+        chosen_article = chosen_article.strip().lower()
+
+        if chosen_article not in VALID_ARTICLES:
+            raise InvalidArticleError(
+                f"'{chosen_article}' is not a valid article. "
+                f"Must be one of: "
+                f"{', '.join(sorted(VALID_ARTICLES))}"
+            )
+
+        word = self.db.fetch_one(
+            "SELECT german, article FROM vocabulary WHERE id = ?",
+            (word_id,),
+        )
+
+        if word is None:
+            raise WordNotFoundError(
+                f"No word with ID {word_id}."
+            )
+
+        is_correct = chosen_article == word["article"]
+
+        self.db.execute(
+            """
+            INSERT INTO article_attempts (
+                user_id,
+                word_id,
+                chosen_article,
+                is_correct,
+                response_ms
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                user_id,
+                word_id,
+                chosen_article,
+                int(is_correct),
+                response_ms,
+            ),
+        )
+
+        return {
+            "is_correct": is_correct,
+            "correct_article": word["article"],
+            "german": word["german"],
+        }
+
+    def get_word_stats(self, user_id: int) -> dict[int, dict]:
+        """Return attempt statistics for every word the user has seen."""
+
+        rows = self.db.fetch_all(
+            """
+            SELECT word_id, is_correct
+            FROM article_attempts
+            WHERE user_id = ?
+            ORDER BY id ASC
+            """,
+            (user_id,),
+        )
+
+        stats: dict[int, dict] = {}
+
+        for row in rows:
+            word = stats.setdefault(
+                row["word_id"],
+                {
+                    "attempts": 0,
+                    "correct": 0,
+                    "recent": [],
+                },
+            )
+
+            word["attempts"] += 1
+            word["correct"] += row["is_correct"]
+            word["recent"].append(bool(row["is_correct"]))
+            word["recent"] = word["recent"][-MASTERY_STREAK:]
+
+        for word in stats.values():
+            word["mastered"] = (
+                len(word["recent"]) == MASTERY_STREAK
+                and all(word["recent"])
+            )
+
+        return stats
+
+    def get_summary(self, user_id: int) -> dict:
+        """Return an overview of the user's article knowledge."""
+
+        rows = self.db.fetch_all(
+            """
+            SELECT v.article, v.level, a.is_correct
+            FROM article_attempts AS a
+            JOIN vocabulary AS v ON v.id = a.word_id
+            WHERE a.user_id = ?
+            """,
+            (user_id,),
+        )
+
+        by_article = {
+            article: {"attempts": 0, "correct": 0}
+            for article in sorted(VALID_ARTICLES)
+        }
+
+        by_level = {
+            level: {"attempts": 0, "correct": 0}
+            for level in sorted(VALID_LEVELS)
+        }
+
+        total = 0
+        correct = 0
+
+        for row in rows:
+            total += 1
+            correct += row["is_correct"]
+
+            by_article[row["article"]]["attempts"] += 1
+            by_article[row["article"]]["correct"] += row["is_correct"]
+
+            if row["level"] in by_level:
+                by_level[row["level"]]["attempts"] += 1
+                by_level[row["level"]]["correct"] += row["is_correct"]
+
+        word_stats = self.get_word_stats(user_id)
+
+        vocabulary_total = self.db.fetch_one(
+            "SELECT COUNT(*) AS count FROM vocabulary"
+        )["count"]
+
+        return {
+            "attempts": total,
+            "correct": correct,
+            "accuracy": (correct / total * 100) if total else 0.0,
+            "words_seen": len(word_stats),
+            "words_mastered": sum(
+                1 for word in word_stats.values() if word["mastered"]
+            ),
+            "words_total": vocabulary_total,
+            "by_article": by_article,
+            "by_level": by_level,
+        }
+
+    def get_recent_activity(
+        self,
+        user_id: int,
+        days: int = 14,
+    ) -> list[dict]:
+        """Return attempts and correct answers per day (UTC)."""
+
+        rows = self.db.fetch_all(
+            """
+            SELECT
+                date(created_at) AS day,
+                COUNT(*) AS attempts,
+                SUM(is_correct) AS correct
+            FROM article_attempts
+            WHERE user_id = ?
+              AND date(created_at) >= date('now', ?)
+            GROUP BY day
+            ORDER BY day ASC
+            """,
+            (
+                user_id,
+                f"-{days - 1} days",
+            ),
+        )
+
+        return [
+            {
+                "date": row["day"],
+                "attempts": row["attempts"],
+                "correct": row["correct"],
+            }
+            for row in rows
+        ]
