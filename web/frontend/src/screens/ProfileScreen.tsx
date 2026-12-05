@@ -8,6 +8,7 @@ import {
   getWeakWords,
 } from "../api";
 import type { ActivityDay, AnswerCounts, Summary, User, WeakWord } from "../api";
+import { formatSeconds } from "../format";
 import { LEVELS, ROUND_SIZES } from "../settings";
 import type { RoundSettings } from "../settings";
 import { ARTICLE_BARS, ARTICLE_STYLES } from "../theme";
@@ -20,6 +21,8 @@ const CARD_CLASSES =
 
 const SECTION_TITLE_CLASSES =
   "text-sm font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400";
+
+type ChartMode = "answers" | "speed";
 
 type ProfileData = {
   summary: Summary;
@@ -86,6 +89,7 @@ export default function ProfileScreen({
 }: Props) {
   const [data, setData] = useState<ProfileData | null>(null);
   const [error, setError] = useState("");
+  const [chartMode, setChartMode] = useState<ChartMode>("answers");
 
   const load = useCallback(async () => {
     setError("");
@@ -168,6 +172,10 @@ export default function ProfileScreen({
         <>
           <div className="grid grid-cols-2 gap-3">
             <StatTile label="Accuracy" value={`${Math.round(data.summary.accuracy)}%`} />
+            <StatTile
+              label="Avg answer time"
+              value={formatSeconds(data.summary.avg_response_ms)}
+            />
             <StatTile label="Answers given" value={String(data.summary.attempts)} />
             <StatTile
               label="Words seen"
@@ -197,7 +205,7 @@ export default function ProfileScreen({
           </section>
 
           <section className={CARD_CLASSES}>
-            <h2 className={SECTION_TITLE_CLASSES}>Accuracy by article</h2>
+            <h2 className={SECTION_TITLE_CLASSES}>Accuracy and speed by article</h2>
             <div className="mt-4 space-y-3">
               {ARTICLES.map((article) => {
                 const counts = data.summary.by_article[article];
@@ -216,8 +224,11 @@ export default function ProfileScreen({
                         style={{ width: `${value ?? 0}%` }}
                       />
                     </div>
-                    <span className="w-24 text-right text-sm tabular-nums text-stone-500 dark:text-stone-400">
-                      {value === null ? "–" : `${value}%`} · {counts.attempts}
+                    <span
+                      className="w-28 text-right text-sm tabular-nums text-stone-500 dark:text-stone-400"
+                      title={`${counts.attempts} answers`}
+                    >
+                      {value === null ? "–" : `${value}%`} · {formatSeconds(counts.avg_ms)}
                     </span>
                   </div>
                 );
@@ -250,8 +261,27 @@ export default function ProfileScreen({
           </section>
 
           <section className={CARD_CLASSES}>
-            <h2 className={SECTION_TITLE_CLASSES}>Last {ACTIVITY_DAYS} days</h2>
-            <ActivityChart activity={data.activity} />
+            <div className="flex items-center justify-between">
+              <h2 className={SECTION_TITLE_CLASSES}>Last {ACTIVITY_DAYS} days</h2>
+              <div className="flex gap-1 rounded-xl bg-stone-100 p-1 text-sm font-semibold dark:bg-stone-800">
+                {(["answers", "speed"] as ChartMode[]).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setChartMode(mode)}
+                    aria-pressed={chartMode === mode}
+                    className={`rounded-lg px-3 py-1 capitalize ${
+                      chartMode === mode
+                        ? "bg-white shadow-sm dark:bg-stone-700"
+                        : "text-stone-500 dark:text-stone-400"
+                    }`}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <ActivityChart activity={data.activity} mode={chartMode} />
           </section>
 
           {data.weakWords.length > 0 && (
@@ -340,34 +370,53 @@ export default function ProfileScreen({
   );
 }
 
-function ActivityChart({ activity }: { activity: ActivityDay[] }) {
+function ActivityChart({
+  activity,
+  mode,
+}: {
+  activity: ActivityDay[];
+  mode: ChartMode;
+}) {
   const byDate = new Map(activity.map((day) => [day.date, day]));
-  const days = lastDays(ACTIVITY_DAYS).map((date) => ({
-    date,
-    attempts: byDate.get(date)?.attempts ?? 0,
-    correct: byDate.get(date)?.correct ?? 0,
-  }));
-  const busiest = Math.max(1, ...days.map((day) => day.attempts));
+  const days = lastDays(ACTIVITY_DAYS).map((date) => {
+    const found = byDate.get(date);
+
+    return {
+      date,
+      attempts: found?.attempts ?? 0,
+      correct: found?.correct ?? 0,
+      avgMs: found?.avg_ms ?? null,
+    };
+  });
+
+  const isSpeed = mode === "speed";
+  const valueOf = (day: (typeof days)[number]) =>
+    isSpeed ? (day.avgMs ?? 0) : day.attempts;
+  const highest = Math.max(1, ...days.map(valueOf));
 
   return (
     <div className="mt-4">
       <div className="flex h-24 items-end gap-1">
-        {days.map((day) => (
-          <div
-            key={day.date}
-            className="flex h-full flex-1 items-end"
-            title={`${day.date}: ${day.attempts} answers, ${day.correct} correct`}
-          >
+        {days.map((day) => {
+          const value = valueOf(day);
+
+          return (
             <div
-              className={`w-full rounded-t ${
-                day.attempts > 0 ? "bg-der" : "bg-stone-200 dark:bg-stone-800"
-              }`}
-              style={{
-                height: day.attempts > 0 ? `${(day.attempts / busiest) * 100}%` : "4px",
-              }}
-            />
-          </div>
-        ))}
+              key={day.date}
+              className="flex h-full flex-1 items-end"
+              title={`${day.date}: ${day.attempts} answers, ${day.correct} correct, avg ${formatSeconds(day.avgMs)}`}
+            >
+              <div
+                className={`w-full rounded-t ${
+                  value > 0 ? "bg-der" : "bg-stone-200 dark:bg-stone-800"
+                }`}
+                style={{
+                  height: value > 0 ? `${(value / highest) * 100}%` : "4px",
+                }}
+              />
+            </div>
+          );
+        })}
       </div>
       <div className="mt-1 flex gap-1">
         {days.map((day) => (
@@ -382,6 +431,11 @@ function ActivityChart({ activity }: { activity: ActivityDay[] }) {
           </span>
         ))}
       </div>
+      <p className="mt-3 text-xs text-stone-500 dark:text-stone-400">
+        {isSpeed
+          ? "Average seconds per answer. Shorter bars mean faster answers."
+          : "Number of answers given per day."}
+      </p>
     </div>
   );
 }
