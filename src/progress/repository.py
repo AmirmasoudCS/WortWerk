@@ -1,0 +1,297 @@
+from src.database.database import Database
+from src.vocabulary.repository import InvalidArticleError
+from config.constants import VALID_ARTICLES, VALID_LEVELS
+
+MASTERY_STREAK = 3
+
+# Slower answers (e.g. phone left on the table) don't count towards speed.
+MAX_COUNTED_RESPONSE_MS = 30_000
+
+
+class WordNotFoundError(Exception):
+    """Raised when a vocabulary word does not exist."""
+
+
+class ProgressRepository:
+    """Handles per-user article practice progress."""
+
+    def __init__(self, db: Database):
+        self.db = db
+
+    def record_attempt(
+        self,
+        user_id: int,
+        word_id: int,
+        chosen_article: str,
+        response_ms: int | None = None,
+    ) -> dict:
+        """Record one article answer and return the result.
+
+        The result contains the correct article so the
+        client can show feedback.
+        """
+
+        chosen_article = chosen_article.strip().lower()
+
+        if chosen_article not in VALID_ARTICLES:
+            raise InvalidArticleError(
+                f"'{chosen_article}' is not a valid article. "
+                f"Must be one of: "
+                f"{', '.join(sorted(VALID_ARTICLES))}"
+            )
+
+        word = self.db.fetch_one(
+            "SELECT german, article FROM vocabulary WHERE id = ?",
+            (word_id,),
+        )
+
+        if word is None:
+            raise WordNotFoundError(
+                f"No word with ID {word_id}."
+            )
+
+        is_correct = chosen_article == word["article"]
+
+        self.db.execute(
+            """
+            INSERT INTO article_attempts (
+                user_id,
+                word_id,
+                chosen_article,
+                is_correct,
+                response_ms
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                user_id,
+                word_id,
+                chosen_article,
+                int(is_correct),
+                response_ms,
+            ),
+        )
+
+        return {
+            "is_correct": is_correct,
+            "correct_article": word["article"],
+            "german": word["german"],
+        }
+
+    def get_word_stats(self, user_id: int) -> dict[int, dict]:
+        """Return attempt statistics for every word the user has seen."""
+
+        rows = self.db.fetch_all(
+            """
+            SELECT word_id, is_correct
+            FROM article_attempts
+            WHERE user_id = ?
+            ORDER BY id ASC
+            """,
+            (user_id,),
+        )
+
+        stats: dict[int, dict] = {}
+
+        for row in rows:
+            word = stats.setdefault(
+                row["word_id"],
+                {
+                    "attempts": 0,
+                    "correct": 0,
+                    "recent": [],
+                },
+            )
+
+            word["attempts"] += 1
+            word["correct"] += row["is_correct"]
+            word["recent"].append(bool(row["is_correct"]))
+            word["recent"] = word["recent"][-MASTERY_STREAK:]
+
+        for word in stats.values():
+            word["mastered"] = (
+                len(word["recent"]) == MASTERY_STREAK
+                and all(word["recent"])
+            )
+
+        return stats
+
+    def get_summary(self, user_id: int) -> dict:
+        """Return an overview of the user's article knowledge."""
+
+        rows = self.db.fetch_all(
+            """
+            SELECT v.article, v.level, a.is_correct, a.response_ms
+            FROM article_attempts AS a
+            JOIN vocabulary AS v ON v.id = a.word_id
+            WHERE a.user_id = ?
+            """,
+            (user_id,),
+        )
+
+        by_article = {
+            article: {"attempts": 0, "correct": 0, "avg_ms": None}
+            for article in sorted(VALID_ARTICLES)
+        }
+
+        by_level = {
+            level: {"attempts": 0, "correct": 0}
+            for level in sorted(VALID_LEVELS)
+        }
+
+        # [total milliseconds, number of timed answers]
+        article_times = {
+            article: [0, 0]
+            for article in sorted(VALID_ARTICLES)
+        }
+
+        total = 0
+        correct = 0
+        time_total = 0
+        time_count = 0
+
+        for row in rows:
+            total += 1
+            correct += row["is_correct"]
+
+            by_article[row["article"]]["attempts"] += 1
+            by_article[row["article"]]["correct"] += row["is_correct"]
+
+            if row["level"] in by_level:
+                by_level[row["level"]]["attempts"] += 1
+                by_level[row["level"]]["correct"] += row["is_correct"]
+
+            response_ms = row["response_ms"]
+
+            if (
+                response_ms is not None
+                and response_ms <= MAX_COUNTED_RESPONSE_MS
+            ):
+                time_total += response_ms
+                time_count += 1
+                article_times[row["article"]][0] += response_ms
+                article_times[row["article"]][1] += 1
+
+        for article, (article_total, article_count) in article_times.items():
+            if article_count:
+                by_article[article]["avg_ms"] = round(
+                    article_total / article_count
+                )
+
+        word_stats = self.get_word_stats(user_id)
+
+        vocabulary_total = self.db.fetch_one(
+            "SELECT COUNT(*) AS count FROM vocabulary"
+        )["count"]
+
+        return {
+            "attempts": total,
+            "correct": correct,
+            "accuracy": (correct / total * 100) if total else 0.0,
+            "avg_response_ms": (
+                round(time_total / time_count) if time_count else None
+            ),
+            "words_seen": len(word_stats),
+            "words_mastered": sum(
+                1 for word in word_stats.values() if word["mastered"]
+            ),
+            "words_total": vocabulary_total,
+            "by_article": by_article,
+            "by_level": by_level,
+        }
+
+    def get_recent_activity(
+        self,
+        user_id: int,
+        days: int = 14,
+    ) -> list[dict]:
+        """Return attempts and correct answers per day (UTC)."""
+
+        rows = self.db.fetch_all(
+            """
+            SELECT
+                date(created_at) AS day,
+                COUNT(*) AS attempts,
+                SUM(is_correct) AS correct,
+                AVG(
+                    CASE
+                        WHEN response_ms IS NOT NULL AND response_ms <= ?
+                        THEN response_ms
+                    END
+                ) AS avg_ms
+            FROM article_attempts
+            WHERE user_id = ?
+              AND date(created_at) >= date('now', ?)
+            GROUP BY day
+            ORDER BY day ASC
+            """,
+            (
+                MAX_COUNTED_RESPONSE_MS,
+                user_id,
+                f"-{days - 1} days",
+            ),
+        )
+
+        return [
+            {
+                "date": row["day"],
+                "attempts": row["attempts"],
+                "correct": row["correct"],
+                "avg_ms": (
+                    round(row["avg_ms"])
+                    if row["avg_ms"] is not None
+                    else None
+                ),
+            }
+            for row in rows
+        ]
+
+    def get_weak_words(
+        self,
+        user_id: int,
+        limit: int = 5,
+    ) -> list[dict]:
+        """Return the words the user most needs to review.
+
+        Only words that were answered wrongly at least once and
+        are not currently mastered are included, worst first.
+        """
+
+        stats = self.get_word_stats(user_id)
+
+        candidates = [
+            (word_id, word)
+            for word_id, word in stats.items()
+            if word["correct"] < word["attempts"] and not word["mastered"]
+        ]
+
+        candidates.sort(
+            key=lambda item: (
+                item[1]["correct"] / item[1]["attempts"],
+                -item[1]["attempts"],
+                item[0],
+            )
+        )
+
+        weak_words = []
+
+        for word_id, word in candidates[:limit]:
+            row = self.db.fetch_one(
+                "SELECT german, article FROM vocabulary WHERE id = ?",
+                (word_id,),
+            )
+
+            if row is None:
+                continue
+
+            weak_words.append(
+                {
+                    "word_id": word_id,
+                    "german": row["german"],
+                    "article": row["article"],
+                    "attempts": word["attempts"],
+                    "correct": word["correct"],
+                }
+            )
+
+        return weak_words

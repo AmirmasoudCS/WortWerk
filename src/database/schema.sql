@@ -11,3 +11,32 @@ CREATE TABLE IF NOT EXISTS vocabulary (
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+    username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    display_name TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS article_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+    user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    word_id INTEGER NOT NULL REFERENCES vocabulary (id) ON DELETE CASCADE,
+
+    chosen_article TEXT NOT NULL CHECK (chosen_article IN ('der', 'die', 'das')),
+    is_correct INTEGER NOT NULL CHECK (is_correct IN (0, 1)),
+    response_ms INTEGER,
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_attempts_user_word
+    ON article_attempts (user_id, word_id);
+
+CREATE INDEX IF NOT EXISTS idx_attempts_user_date
+    ON article_attempts (user_id, created_at);

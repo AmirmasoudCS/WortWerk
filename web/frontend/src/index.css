@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+/* Article colours: bg-der, bg-die, bg-das, ... */
+@theme {
+  --color-der: #1d4ed8;
+  --color-die: #be123c;
+  --color-das: #15803d;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}

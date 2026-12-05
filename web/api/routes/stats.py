@@ -1,0 +1,39 @@
+from fastapi import APIRouter, Depends, Query
+
+from src.progress.repository import ProgressRepository
+from web.api.deps import get_current_user, get_progress_repository
+
+
+router = APIRouter()
+
+
+@router.get("/summary")
+async def get_summary(
+    user=Depends(get_current_user),
+    progress: ProgressRepository = Depends(get_progress_repository),
+) -> dict:
+    """Return the logged-in user's overall article progress."""
+
+    return progress.get_summary(user["id"])
+
+
+@router.get("/activity")
+async def get_activity(
+    days: int = Query(default=14, ge=1, le=365),
+    user=Depends(get_current_user),
+    progress: ProgressRepository = Depends(get_progress_repository),
+) -> list[dict]:
+    """Return the logged-in user's daily activity."""
+
+    return progress.get_recent_activity(user["id"], days)
+
+
+@router.get("/weak-words")
+async def get_weak_words(
+    limit: int = Query(default=5, ge=1, le=50),
+    user=Depends(get_current_user),
+    progress: ProgressRepository = Depends(get_progress_repository),
+) -> list[dict]:
+    """Return the words the logged-in user most needs to review."""
+
+    return progress.get_weak_words(user["id"], limit)

@@ -1,0 +1,85 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from config.paths import ROOT, SQLITE_DATABASE
+from src.database.database import Database
+from src.progress.repository import WordNotFoundError
+from src.users.repository import (
+    DuplicateUserError,
+    InvalidPasswordError,
+    InvalidUsernameError,
+)
+from src.vocabulary.repository import (
+    InvalidArticleError,
+    InvalidLevelError,
+)
+from web.api.routes import auth, practice, stats
+
+
+FRONTEND_DIST = ROOT / "web" / "frontend" / "dist"
+
+ERROR_STATUS_CODES = {
+    DuplicateUserError: 409,
+    InvalidUsernameError: 422,
+    InvalidPasswordError: 422,
+    InvalidArticleError: 422,
+    InvalidLevelError: 422,
+    WordNotFoundError: 404,
+}
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Make sure the database tables exist before serving requests."""
+
+    with Database(SQLITE_DATABASE) as db:
+        db.initialize_schema()
+
+    yield
+
+
+app = FastAPI(title="WortWerk", lifespan=lifespan)
+
+
+def _register_error_handlers() -> None:
+    """Map repository exceptions to JSON error responses."""
+
+    for exception_class, status_code in ERROR_STATUS_CODES.items():
+
+        async def handler(
+            request: Request,
+            exc: Exception,
+            status_code: int = status_code,
+        ) -> JSONResponse:
+            return JSONResponse(
+                status_code=status_code,
+                content={"detail": str(exc)},
+            )
+
+        app.add_exception_handler(exception_class, handler)
+
+
+_register_error_handlers()
+
+app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
+app.include_router(practice.router, prefix="/api/practice", tags=["practice"])
+app.include_router(stats.router, prefix="/api/stats", tags=["stats"])
+
+
+@app.get("/api/health")
+async def health() -> dict:
+    """Report that the API is running."""
+
+    return {"status": "ok"}
+
+
+# Serve the built frontend (run `npm run build` in web/frontend first).
+if FRONTEND_DIST.exists():
+    app.mount(
+        "/",
+        StaticFiles(directory=FRONTEND_DIST, html=True),
+        name="frontend",
+    )
