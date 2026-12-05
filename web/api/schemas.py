@@ -22,6 +22,7 @@ class UserOut(BaseModel):
     id: int
     username: str
     display_name: str
+    created_at: str | None = None
 
 
 class AuthResponse(BaseModel):
