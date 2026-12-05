@@ -167,12 +167,14 @@ export function submitAnswer(
 export type AnswerCounts = {
   attempts: number;
   correct: number;
+  avg_ms?: number | null;
 };
 
 export type Summary = {
   attempts: number;
   correct: number;
   accuracy: number;
+  avg_response_ms: number | null;
   words_seen: number;
   words_mastered: number;
   words_total: number;
@@ -184,6 +186,7 @@ export type ActivityDay = {
   date: string;
   attempts: number;
   correct: number;
+  avg_ms: number | null;
 };
 
 export type WeakWord = {
