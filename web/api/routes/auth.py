@@ -21,6 +21,7 @@ def _user_out(user) -> UserOut:
         id=user["id"],
         username=user["username"],
         display_name=user["display_name"],
+        created_at=user["created_at"],
     )
 
 
