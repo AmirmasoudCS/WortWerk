@@ -26,3 +26,14 @@ async def get_activity(
     """Return the logged-in user's daily activity."""
 
     return progress.get_recent_activity(user["id"], days)
+
+
+@router.get("/weak-words")
+async def get_weak_words(
+    limit: int = Query(default=5, ge=1, le=50),
+    user=Depends(get_current_user),
+    progress: ProgressRepository = Depends(get_progress_repository),
+) -> list[dict]:
+    """Return the words the logged-in user most needs to review."""
+
+    return progress.get_weak_words(user["id"], limit)
