@@ -4,6 +4,9 @@ from config.constants import VALID_ARTICLES, VALID_LEVELS
 
 MASTERY_STREAK = 3
 
+# Slower answers (e.g. phone left on the table) don't count towards speed.
+MAX_COUNTED_RESPONSE_MS = 30_000
+
 
 class WordNotFoundError(Exception):
     """Raised when a vocabulary word does not exist."""
@@ -118,7 +121,7 @@ class ProgressRepository:
 
         rows = self.db.fetch_all(
             """
-            SELECT v.article, v.level, a.is_correct
+            SELECT v.article, v.level, a.is_correct, a.response_ms
             FROM article_attempts AS a
             JOIN vocabulary AS v ON v.id = a.word_id
             WHERE a.user_id = ?
@@ -127,7 +130,7 @@ class ProgressRepository:
         )
 
         by_article = {
-            article: {"attempts": 0, "correct": 0}
+            article: {"attempts": 0, "correct": 0, "avg_ms": None}
             for article in sorted(VALID_ARTICLES)
         }
 
@@ -136,8 +139,16 @@ class ProgressRepository:
             for level in sorted(VALID_LEVELS)
         }
 
+        # [total milliseconds, number of timed answers]
+        article_times = {
+            article: [0, 0]
+            for article in sorted(VALID_ARTICLES)
+        }
+
         total = 0
         correct = 0
+        time_total = 0
+        time_count = 0
 
         for row in rows:
             total += 1
@@ -150,6 +161,23 @@ class ProgressRepository:
                 by_level[row["level"]]["attempts"] += 1
                 by_level[row["level"]]["correct"] += row["is_correct"]
 
+            response_ms = row["response_ms"]
+
+            if (
+                response_ms is not None
+                and response_ms <= MAX_COUNTED_RESPONSE_MS
+            ):
+                time_total += response_ms
+                time_count += 1
+                article_times[row["article"]][0] += response_ms
+                article_times[row["article"]][1] += 1
+
+        for article, (article_total, article_count) in article_times.items():
+            if article_count:
+                by_article[article]["avg_ms"] = round(
+                    article_total / article_count
+                )
+
         word_stats = self.get_word_stats(user_id)
 
         vocabulary_total = self.db.fetch_one(
@@ -160,6 +188,9 @@ class ProgressRepository:
             "attempts": total,
             "correct": correct,
             "accuracy": (correct / total * 100) if total else 0.0,
+            "avg_response_ms": (
+                round(time_total / time_count) if time_count else None
+            ),
             "words_seen": len(word_stats),
             "words_mastered": sum(
                 1 for word in word_stats.values() if word["mastered"]
@@ -181,7 +212,13 @@ class ProgressRepository:
             SELECT
                 date(created_at) AS day,
                 COUNT(*) AS attempts,
-                SUM(is_correct) AS correct
+                SUM(is_correct) AS correct,
+                AVG(
+                    CASE
+                        WHEN response_ms IS NOT NULL AND response_ms <= ?
+                        THEN response_ms
+                    END
+                ) AS avg_ms
             FROM article_attempts
             WHERE user_id = ?
               AND date(created_at) >= date('now', ?)
@@ -189,6 +226,7 @@ class ProgressRepository:
             ORDER BY day ASC
             """,
             (
+                MAX_COUNTED_RESPONSE_MS,
                 user_id,
                 f"-{days - 1} days",
             ),
@@ -199,6 +237,11 @@ class ProgressRepository:
                 "date": row["day"],
                 "attempts": row["attempts"],
                 "correct": row["correct"],
+                "avg_ms": (
+                    round(row["avg_ms"])
+                    if row["avg_ms"] is not None
+                    else None
+                ),
             }
             for row in rows
         ]
