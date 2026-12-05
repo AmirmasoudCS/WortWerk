@@ -6,6 +6,7 @@ export type User = {
   id: number;
   username: string;
   display_name: string;
+  created_at: string | null;
 };
 
 export type Question = {
@@ -139,8 +140,13 @@ export function getMe(): Promise<User> {
   return request<User>("/auth/me");
 }
 
-export function getQuestions(count: number): Promise<Question[]> {
-  return request<Question[]>(`/practice/questions?count=${count}`);
+export function getQuestions(
+  count: number,
+  levels: string[] = [],
+): Promise<Question[]> {
+  const levelParam = levels.length > 0 ? `&levels=${levels.join(",")}` : "";
+
+  return request<Question[]>(`/practice/questions?count=${count}${levelParam}`);
 }
 
 export function submitAnswer(
@@ -156,4 +162,46 @@ export function submitAnswer(
       response_ms: responseMs,
     }),
   });
+}
+
+export type AnswerCounts = {
+  attempts: number;
+  correct: number;
+};
+
+export type Summary = {
+  attempts: number;
+  correct: number;
+  accuracy: number;
+  words_seen: number;
+  words_mastered: number;
+  words_total: number;
+  by_article: Record<Article, AnswerCounts>;
+  by_level: Record<string, AnswerCounts>;
+};
+
+export type ActivityDay = {
+  date: string;
+  attempts: number;
+  correct: number;
+};
+
+export type WeakWord = {
+  word_id: number;
+  german: string;
+  article: Article;
+  attempts: number;
+  correct: number;
+};
+
+export function getSummary(): Promise<Summary> {
+  return request<Summary>("/stats/summary");
+}
+
+export function getActivity(days: number): Promise<ActivityDay[]> {
+  return request<ActivityDay[]>(`/stats/activity?days=${days}`);
+}
+
+export function getWeakWords(limit: number): Promise<WeakWord[]> {
+  return request<WeakWord[]>(`/stats/weak-words?limit=${limit}`);
 }
