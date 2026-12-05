@@ -202,3 +202,53 @@ class ProgressRepository:
             }
             for row in rows
         ]
+
+    def get_weak_words(
+        self,
+        user_id: int,
+        limit: int = 5,
+    ) -> list[dict]:
+        """Return the words the user most needs to review.
+
+        Only words that were answered wrongly at least once and
+        are not currently mastered are included, worst first.
+        """
+
+        stats = self.get_word_stats(user_id)
+
+        candidates = [
+            (word_id, word)
+            for word_id, word in stats.items()
+            if word["correct"] < word["attempts"] and not word["mastered"]
+        ]
+
+        candidates.sort(
+            key=lambda item: (
+                item[1]["correct"] / item[1]["attempts"],
+                -item[1]["attempts"],
+                item[0],
+            )
+        )
+
+        weak_words = []
+
+        for word_id, word in candidates[:limit]:
+            row = self.db.fetch_one(
+                "SELECT german, article FROM vocabulary WHERE id = ?",
+                (word_id,),
+            )
+
+            if row is None:
+                continue
+
+            weak_words.append(
+                {
+                    "word_id": word_id,
+                    "german": row["german"],
+                    "article": row["article"],
+                    "attempts": word["attempts"],
+                    "correct": word["correct"],
+                }
+            )
+
+        return weak_words
