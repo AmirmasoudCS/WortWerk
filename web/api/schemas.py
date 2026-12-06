@@ -52,9 +52,26 @@ class AnswerRequest(BaseModel):
     response_ms: int | None = Field(default=None, ge=0, le=600_000)
 
 
+class HintOut(BaseModel):
+    """A short article hint shown after a wrong answer."""
+
+    text: str
+    is_exception: bool
+
+
 class AnswerResponse(BaseModel):
     """Result of a submitted answer."""
 
     is_correct: bool
     correct_article: str
     german: str
+    hint: HintOut | None = None
+
+
+class RoundRequest(BaseModel):
+    """Body of a finished-round submission."""
+
+    mode: str = "regular"
+    total: int = Field(ge=1, le=50)
+    correct: int = Field(ge=0, le=50)
+    duration_ms: int = Field(ge=0, le=10_800_000)
