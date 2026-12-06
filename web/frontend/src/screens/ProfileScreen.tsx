@@ -4,17 +4,29 @@ import {
   ApiError,
   ARTICLES,
   getActivity,
+  getRoundHistory,
   getSummary,
   getWeakWords,
 } from "../api";
-import type { ActivityDay, AnswerCounts, Summary, User, WeakWord } from "../api";
+import type {
+  ActivityDay,
+  AnswerCounts,
+  RoundHistoryData,
+  Summary,
+  User,
+  WeakWord,
+} from "../api";
+import AppearanceSettings from "../components/AppearanceSettings";
+import RoundHistory from "../components/RoundHistory";
 import { formatSeconds } from "../format";
+import type { Preferences } from "../preferences";
 import { LEVELS, ROUND_SIZES } from "../settings";
 import type { RoundSettings } from "../settings";
 import { ARTICLE_BARS, ARTICLE_STYLES } from "../theme";
 
 const ACTIVITY_DAYS = 14;
 const WEAK_WORD_LIMIT = 5;
+const ROUND_HISTORY_LIMIT = 10;
 
 const CARD_CLASSES =
   "rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900";
@@ -28,12 +40,16 @@ type ProfileData = {
   summary: Summary;
   activity: ActivityDay[];
   weakWords: WeakWord[];
+  rounds: RoundHistoryData;
 };
 
 type Props = {
   user: User;
   settings: RoundSettings;
+  preferences: Preferences;
   onSettingsChange: (settings: RoundSettings) => void;
+  onPreferencesChange: (preferences: Preferences) => void;
+  onPracticeWeak: () => void;
   onLogout: () => void;
 };
 
@@ -84,7 +100,10 @@ function StatTile({ label, value }: { label: string; value: string }) {
 export default function ProfileScreen({
   user,
   settings,
+  preferences,
   onSettingsChange,
+  onPreferencesChange,
+  onPracticeWeak,
   onLogout,
 }: Props) {
   const [data, setData] = useState<ProfileData | null>(null);
@@ -95,13 +114,14 @@ export default function ProfileScreen({
     setError("");
 
     try {
-      const [summary, activity, weakWords] = await Promise.all([
+      const [summary, activity, weakWords, rounds] = await Promise.all([
         getSummary(),
         getActivity(ACTIVITY_DAYS),
         getWeakWords(WEAK_WORD_LIMIT),
+        getRoundHistory(ROUND_HISTORY_LIMIT),
       ]);
 
-      setData({ summary, activity, weakWords });
+      setData({ summary, activity, weakWords, rounds });
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) {
         onLogout();
@@ -129,7 +149,7 @@ export default function ProfileScreen({
   return (
     <div className="mx-auto w-full max-w-md space-y-5 px-5 pt-5 pb-8">
       <section className={`${CARD_CLASSES} flex items-center gap-4`}>
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-der text-2xl font-bold text-white">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent text-2xl font-bold text-accent-fg">
           {user.display_name.charAt(0).toUpperCase()}
         </div>
         <div className="min-w-0">
@@ -307,8 +327,18 @@ export default function ProfileScreen({
                   </li>
                 ))}
               </ul>
+
+              <button
+                type="button"
+                onClick={onPracticeWeak}
+                className="mt-4 w-full rounded-xl bg-accent py-3 font-semibold text-accent-fg active:scale-[0.98]"
+              >
+                Practise weak words
+              </button>
             </section>
           )}
+
+          <RoundHistory history={data.rounds} />
         </>
       )}
 
@@ -325,7 +355,7 @@ export default function ProfileScreen({
               aria-pressed={settings.size === size}
               className={`rounded-xl py-2.5 font-semibold ${
                 settings.size === size
-                  ? "bg-der text-white"
+                  ? "bg-accent text-accent-fg"
                   : "bg-stone-100 dark:bg-stone-800"
               }`}
             >
@@ -346,7 +376,7 @@ export default function ProfileScreen({
                 onClick={() => toggleLevel(level)}
                 aria-pressed={selected}
                 className={`rounded-xl py-2.5 text-sm font-semibold ${
-                  selected ? "bg-der text-white" : "bg-stone-100 dark:bg-stone-800"
+                  selected ? "bg-accent text-accent-fg" : "bg-stone-100 dark:bg-stone-800"
                 }`}
               >
                 {level}
@@ -358,6 +388,11 @@ export default function ProfileScreen({
           No level selected means all levels. Changing a setting starts a new round.
         </p>
       </section>
+
+      <AppearanceSettings
+        preferences={preferences}
+        onChange={onPreferencesChange}
+      />
 
       <button
         type="button"
@@ -408,7 +443,7 @@ function ActivityChart({
             >
               <div
                 className={`w-full rounded-t ${
-                  value > 0 ? "bg-der" : "bg-stone-200 dark:bg-stone-800"
+                  value > 0 ? "bg-accent" : "bg-stone-200 dark:bg-stone-800"
                 }`}
                 style={{
                   height: value > 0 ? `${(value / highest) * 100}%` : "4px",
