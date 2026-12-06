@@ -37,3 +37,14 @@ async def get_weak_words(
     """Return the words the logged-in user most needs to review."""
 
     return progress.get_weak_words(user["id"], limit)
+
+
+@router.get("/rounds")
+async def get_rounds(
+    limit: int = Query(default=10, ge=1, le=100),
+    user=Depends(get_current_user),
+    progress: ProgressRepository = Depends(get_progress_repository),
+) -> dict:
+    """Return the logged-in user's round history and best rounds."""
+
+    return progress.get_round_history(user["id"], limit)
