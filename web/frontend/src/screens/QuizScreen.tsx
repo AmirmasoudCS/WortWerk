@@ -1,13 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { ApiError, ARTICLES, getQuestions, submitAnswer } from "../api";
-import type { AnswerResult, Article, Question, User } from "../api";
+import {
+  ApiError,
+  ARTICLES,
+  getOverview,
+  getQuestions,
+  saveRound,
+  submitAnswer,
+} from "../api";
+import type {
+  AnswerResult,
+  Article,
+  PracticeMode,
+  Question,
+  ReviewOverview,
+  User,
+} from "../api";
 import { formatClock, formatSeconds } from "../format";
 import type { RoundSettings } from "../settings";
 import { ARTICLE_STYLES } from "../theme";
 
 const AUTO_ADVANCE_MS = 900;
 const CLOCK_TICK_MS = 250;
+const VIBRATION_PATTERN = [90, 60, 90];
 
 type Phase =
   | "loading"
@@ -33,17 +48,27 @@ type RoundResult = {
 type Props = {
   user: User;
   settings: RoundSettings;
+  mode: PracticeMode;
+  vibrate: boolean;
   active: boolean;
+  onModeChange: (mode: PracticeMode) => void;
   onUnauthorized: () => void;
 };
+
+const LINK_BUTTON_CLASSES =
+  "mt-6 rounded-lg px-3 py-2 text-sm font-semibold text-accent-text underline-offset-4 hover:underline";
 
 export default function QuizScreen({
   user,
   settings,
+  mode,
+  vibrate,
   active,
+  onModeChange,
   onUnauthorized,
 }: Props) {
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [overview, setOverview] = useState<ReviewOverview | null>(null);
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("loading");
   const [chosen, setChosen] = useState<Article | null>(null);
@@ -57,6 +82,7 @@ export default function QuizScreen({
   const [visible, setVisible] = useState(!document.hidden);
 
   const questionShownAt = useRef(0);
+  const roundSaved = useRef(false);
 
   const inRound =
     phase === "asking" || phase === "checking" || phase === "feedback";
@@ -88,9 +114,15 @@ export default function QuizScreen({
     setMissed([]);
     setElapsedMs(0);
     setResponseTimes([]);
+    roundSaved.current = false;
 
     try {
-      const loaded = await getQuestions(settings.size, settings.levels);
+      const [loaded, info] = await Promise.all([
+        getQuestions(settings.size, settings.levels, mode),
+        getOverview(settings.levels),
+      ]);
+
+      setOverview(info);
 
       if (loaded.length === 0) {
         setPhase("empty");
@@ -102,9 +134,9 @@ export default function QuizScreen({
     } catch (error) {
       handleError(error);
     }
-  }, [handleError, settings]);
+  }, [handleError, settings, mode]);
 
-  // A new round is prepared on first load and whenever the settings change.
+  // A new round is prepared on first load and whenever the settings or mode change.
   useEffect(() => {
     void loadRound();
   }, [loadRound]);
@@ -147,19 +179,34 @@ export default function QuizScreen({
     return () => clearInterval(timer);
   }, [running]);
 
-  // Remember the finished round for the start screen.
+  // When a round ends: remember it for the start screen and save it once.
   useEffect(() => {
-    if (phase === "done") {
-      setLastRound({
-        correct: correctCount,
-        total: questions.length,
-        timeMs: elapsedMs,
+    if (phase !== "done") {
+      return;
+    }
+
+    setLastRound({
+      correct: correctCount,
+      total: questions.length,
+      timeMs: elapsedMs,
+    });
+
+    if (!roundSaved.current) {
+      roundSaved.current = true;
+      saveRound(
+        mode,
+        questions.length,
+        correctCount,
+        Math.round(elapsedMs),
+      ).catch(() => {
+        // The round just won't appear in the history.
       });
     }
-  }, [phase, correctCount, questions.length, elapsedMs]);
+  }, [phase, correctCount, questions.length, elapsedMs, mode]);
 
   function startRound() {
     setElapsedMs(0);
+    roundSaved.current = false;
     questionShownAt.current = performance.now();
     setPhase("asking");
   }
@@ -212,6 +259,10 @@ export default function QuizScreen({
           ...list,
           { german: answer.german, article: answer.correct_article },
         ]);
+
+        if (vibrate && typeof navigator.vibrate === "function") {
+          navigator.vibrate(VIBRATION_PATTERN);
+        }
       }
 
       setPhase("feedback");
@@ -226,6 +277,7 @@ export default function QuizScreen({
   const question = questions[index];
   const showContinue = phase === "feedback" && result !== null && !result.is_correct;
   const levelLabel = settings.levels.length > 0 ? settings.levels.join(", ") : "All levels";
+  const modeLabel = mode === "weak" ? "Weak words" : levelLabel;
   const averageMs =
     responseTimes.length > 0
       ? responseTimes.reduce((sum, value) => sum + value, 0) / responseTimes.length
@@ -237,7 +289,7 @@ export default function QuizScreen({
 
     if (phase === "feedback" && result) {
       if (article === result.correct_article) {
-        return base + ARTICLE_STYLES[article] + " ring-4 ring-offset-2 ring-stone-900/30 dark:ring-white/50 dark:ring-offset-stone-950";
+        return base + ARTICLE_STYLES[article] + " ring-4 ring-stone-900/30 ring-offset-2 ring-offset-page dark:ring-white/50";
       }
 
       return base + ARTICLE_STYLES[article] + " opacity-25";
@@ -258,7 +310,7 @@ export default function QuizScreen({
             {formatClock(elapsedMs)}
           </span>
         ) : (
-          <span>{levelLabel}</span>
+          <span>{modeLabel}</span>
         )}
       </header>
 
@@ -270,7 +322,7 @@ export default function QuizScreen({
         aria-valuenow={answered}
       >
         <div
-          className="h-full rounded-full bg-der transition-all duration-300"
+          className="h-full rounded-full bg-accent transition-all duration-300"
           style={{ width: `${progressPercent}%` }}
         />
       </div>
@@ -283,10 +335,28 @@ export default function QuizScreen({
 
       {phase === "empty" && (
         <main className="flex flex-1 flex-col items-center justify-center text-center text-stone-500 dark:text-stone-400">
-          <p className="text-lg">No words found for these settings.</p>
-          <p className="mt-2 text-sm">
-            Check your levels in Profile, or add words with the WortWerk CLI.
-          </p>
+          {mode === "weak" ? (
+            <>
+              <p className="text-lg">No weak words right now. Nice work!</p>
+              <p className="mt-2 text-sm">
+                Words you get wrong will show up here for extra practice.
+              </p>
+              <button
+                type="button"
+                onClick={() => onModeChange("regular")}
+                className={LINK_BUTTON_CLASSES}
+              >
+                Back to regular practice
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="text-lg">No words found for these settings.</p>
+              <p className="mt-2 text-sm">
+                Check your levels in Profile, or add words with the WortWerk CLI.
+              </p>
+            </>
+          )}
         </main>
       )}
 
@@ -310,24 +380,57 @@ export default function QuizScreen({
           <main className="flex flex-1 flex-col items-center justify-center text-center">
             <h2 className="text-5xl font-bold">Ready?</h2>
             <p className="mt-4 text-lg text-stone-500 dark:text-stone-400">
-              {total} words · {levelLabel}
+              {total} words · {modeLabel}
             </p>
+
+            {mode === "regular" && overview && (
+              <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+                {overview.due} due for review · {overview.new} new
+              </p>
+            )}
+
+            {mode === "weak" && (
+              <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+                Words you got wrong and haven't recovered yet.
+              </p>
+            )}
+
             <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
               The clock starts when you tap Start.
             </p>
 
             {lastRound && (
-              <p className="mt-8 rounded-xl bg-stone-100 px-4 py-2 text-sm dark:bg-stone-900">
+              <p className="mt-6 rounded-xl bg-stone-100 px-4 py-2 text-sm dark:bg-stone-900">
                 Last round: <strong>{lastRound.correct}/{lastRound.total}</strong> in{" "}
                 <strong>{formatClock(lastRound.timeMs)}</strong>
               </p>
+            )}
+
+            {mode === "regular" && overview !== null && overview.weak > 0 && (
+              <button
+                type="button"
+                onClick={() => onModeChange("weak")}
+                className={LINK_BUTTON_CLASSES}
+              >
+                Practise weak words ({overview.weak})
+              </button>
+            )}
+
+            {mode === "weak" && (
+              <button
+                type="button"
+                onClick={() => onModeChange("regular")}
+                className={LINK_BUTTON_CLASSES}
+              >
+                Back to regular practice
+              </button>
             )}
           </main>
 
           <button
             type="button"
             onClick={startRound}
-            className="h-24 rounded-2xl bg-der text-3xl font-bold text-white shadow-sm active:scale-95"
+            className="h-24 rounded-2xl bg-accent text-3xl font-bold text-accent-fg shadow-sm active:scale-95"
           >
             Start
           </button>
@@ -381,10 +484,20 @@ export default function QuizScreen({
           <button
             type="button"
             onClick={() => void loadRound()}
-            className="mt-8 w-full rounded-2xl bg-der py-4 text-xl font-semibold text-white active:scale-[0.98]"
+            className="mt-8 w-full rounded-2xl bg-accent py-4 text-xl font-semibold text-accent-fg active:scale-[0.98]"
           >
             Practise again
           </button>
+
+          {mode === "weak" && (
+            <button
+              type="button"
+              onClick={() => onModeChange("regular")}
+              className={LINK_BUTTON_CLASSES}
+            >
+              Back to regular practice
+            </button>
+          )}
         </main>
       )}
 
@@ -404,19 +517,34 @@ export default function QuizScreen({
             </h2>
 
             <div
-              className="mt-8 flex min-h-16 items-center justify-center"
+              className="mt-8 flex min-h-16 flex-col items-center justify-center"
               aria-live="polite"
             >
               {phase === "feedback" && result && (
-                <p className="flex items-center gap-2 text-xl font-semibold">
-                  <span>{result.is_correct ? "Richtig!" : "Not quite:"}</span>
-                  <span
-                    className={`rounded-lg px-2.5 py-0.5 ${ARTICLE_STYLES[result.correct_article]}`}
-                  >
-                    {result.correct_article}
-                  </span>
-                  <span lang="de">{result.german}</span>
-                </p>
+                <>
+                  <p className="flex items-center gap-2 text-xl font-semibold">
+                    <span>{result.is_correct ? "Richtig!" : "Not quite:"}</span>
+                    <span
+                      className={`rounded-lg px-2.5 py-0.5 ${ARTICLE_STYLES[result.correct_article]}`}
+                    >
+                      {result.correct_article}
+                    </span>
+                    <span lang="de">{result.german}</span>
+                  </p>
+
+                  {result.hint && (
+                    <p
+                      className={`mt-4 max-w-xs rounded-xl px-4 py-3 text-left text-sm ${
+                        result.hint.is_exception
+                          ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100"
+                          : "bg-accent/10"
+                      }`}
+                    >
+                      <strong>Tip: </strong>
+                      {result.hint.text}
+                    </p>
+                  )}
+                </>
               )}
             </div>
           </main>
