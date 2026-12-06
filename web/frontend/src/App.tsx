@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiError, clearToken, getMe, hasToken } from "./api";
-import type { User } from "./api";
+import type { PracticeMode, User } from "./api";
 import TabBar from "./components/TabBar";
 import type { Tab } from "./components/TabBar";
+import { applyPreferences, loadPreferences, savePreferences } from "./preferences";
+import type { Preferences } from "./preferences";
 import AuthScreen from "./screens/AuthScreen";
 import ProfileScreen from "./screens/ProfileScreen";
 import QuizScreen from "./screens/QuizScreen";
@@ -14,7 +16,25 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [checking, setChecking] = useState<boolean>(hasToken());
   const [tab, setTab] = useState<Tab>("practice");
+  const [practiceMode, setPracticeMode] = useState<PracticeMode>("regular");
   const [settings, setSettings] = useState<RoundSettings>(loadSettings);
+  const [preferences, setPreferences] = useState<Preferences>(loadPreferences);
+
+  // Apply the theme, and follow the device setting while "System" is chosen.
+  useEffect(() => {
+    applyPreferences(preferences);
+
+    if (preferences.mode !== "system") {
+      return;
+    }
+
+    const query = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleChange = () => applyPreferences(preferences);
+
+    query.addEventListener("change", handleChange);
+
+    return () => query.removeEventListener("change", handleChange);
+  }, [preferences]);
 
   useEffect(() => {
     if (!hasToken()) {
@@ -52,6 +72,7 @@ export default function App() {
     clearToken();
     setUser(null);
     setTab("practice");
+    setPracticeMode("regular");
   }, []);
 
   function handleSettingsChange(next: RoundSettings) {
@@ -59,9 +80,19 @@ export default function App() {
     setSettings(next);
   }
 
+  function handlePreferencesChange(next: Preferences) {
+    savePreferences(next);
+    setPreferences(next);
+  }
+
+  function handlePracticeWeak() {
+    setPracticeMode("weak");
+    setTab("practice");
+  }
+
   if (checking) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-stone-50 text-stone-500 dark:bg-stone-950 dark:text-stone-400">
+      <div className="flex min-h-dvh items-center justify-center bg-page text-stone-500 dark:text-stone-400">
         Loading…
       </div>
     );
@@ -72,14 +103,17 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-dvh flex-col bg-stone-50 pt-[env(safe-area-inset-top)] text-stone-900 dark:bg-stone-950 dark:text-stone-50">
+    <div className="flex h-dvh flex-col bg-page pt-[env(safe-area-inset-top)] text-stone-900 dark:text-stone-50">
       <div className="flex-1 overflow-y-auto">
         {/* The quiz stays mounted so switching tabs doesn't lose the round. */}
         <div className={tab === "practice" ? "h-full" : "hidden"}>
           <QuizScreen
             user={user}
             settings={settings}
+            mode={practiceMode}
+            vibrate={preferences.vibrate}
             active={tab === "practice"}
+            onModeChange={setPracticeMode}
             onUnauthorized={handleLogout}
           />
         </div>
@@ -88,7 +122,10 @@ export default function App() {
           <ProfileScreen
             user={user}
             settings={settings}
+            preferences={preferences}
             onSettingsChange={handleSettingsChange}
+            onPreferencesChange={handlePreferencesChange}
+            onPracticeWeak={handlePracticeWeak}
             onLogout={handleLogout}
           />
         )}
