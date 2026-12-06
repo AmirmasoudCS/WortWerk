@@ -15,11 +15,19 @@ export type Question = {
   level: string | null;
 };
 
+export type Hint = {
+  text: string;
+  is_exception: boolean;
+};
+
 export type AnswerResult = {
   is_correct: boolean;
   correct_article: Article;
   german: string;
+  hint: Hint | null;
 };
+
+export type PracticeMode = "regular" | "weak";
 
 type AuthResponse = {
   token: string;
@@ -143,10 +151,13 @@ export function getMe(): Promise<User> {
 export function getQuestions(
   count: number,
   levels: string[] = [],
+  mode: PracticeMode = "regular",
 ): Promise<Question[]> {
   const levelParam = levels.length > 0 ? `&levels=${levels.join(",")}` : "";
 
-  return request<Question[]>(`/practice/questions?count=${count}${levelParam}`);
+  return request<Question[]>(
+    `/practice/questions?count=${count}&mode=${mode}${levelParam}`,
+  );
 }
 
 export function submitAnswer(
@@ -207,4 +218,52 @@ export function getActivity(days: number): Promise<ActivityDay[]> {
 
 export function getWeakWords(limit: number): Promise<WeakWord[]> {
   return request<WeakWord[]>(`/stats/weak-words?limit=${limit}`);
+}
+
+export type ReviewOverview = {
+  due: number;
+  new: number;
+  weak: number;
+  total: number;
+};
+
+export type RoundRecord = {
+  mode: PracticeMode;
+  total: number;
+  correct: number;
+  duration_ms: number;
+  created_at: string;
+};
+
+export type RoundHistoryData = {
+  rounds_played: number;
+  recent: RoundRecord[];
+  best: RoundRecord[];
+};
+
+export function getOverview(levels: string[] = []): Promise<ReviewOverview> {
+  const levelParam = levels.length > 0 ? `?levels=${levels.join(",")}` : "";
+
+  return request<ReviewOverview>(`/practice/overview${levelParam}`);
+}
+
+export function saveRound(
+  mode: PracticeMode,
+  total: number,
+  correct: number,
+  durationMs: number,
+): Promise<unknown> {
+  return request<unknown>("/practice/rounds", {
+    method: "POST",
+    body: JSON.stringify({
+      mode,
+      total,
+      correct,
+      duration_ms: durationMs,
+    }),
+  });
+}
+
+export function getRoundHistory(limit: number): Promise<RoundHistoryData> {
+  return request<RoundHistoryData>(`/stats/rounds?limit=${limit}`);
 }

@@ -40,3 +40,19 @@ CREATE INDEX IF NOT EXISTS idx_attempts_user_word
 
 CREATE INDEX IF NOT EXISTS idx_attempts_user_date
     ON article_attempts (user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS practice_rounds (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+    user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+
+    mode TEXT NOT NULL CHECK (mode IN ('regular', 'weak')),
+    total INTEGER NOT NULL CHECK (total > 0),
+    correct INTEGER NOT NULL CHECK (correct >= 0 AND correct <= total),
+    duration_ms INTEGER NOT NULL CHECK (duration_ms >= 0),
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_rounds_user_date
+    ON practice_rounds (user_id, created_at);

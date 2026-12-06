@@ -1,17 +1,32 @@
 from fastapi import APIRouter, Depends, Query
 
+from src.hints.article_rules import get_article_hint
 from src.progress.repository import ProgressRepository
-from src.progress.selection import select_questions
+from src.progress.selection import get_review_overview, select_questions
 from src.vocabulary.repository import VocabularyRepository
 from web.api.deps import (
     get_current_user,
     get_progress_repository,
     get_vocabulary_repository,
 )
-from web.api.schemas import AnswerRequest, AnswerResponse, QuestionOut
+from web.api.schemas import (
+    AnswerRequest,
+    AnswerResponse,
+    QuestionOut,
+    RoundRequest,
+)
 
 
 router = APIRouter()
+
+
+def _parse_levels(levels: str | None) -> list[str] | None:
+    """Turn a comma-separated level string into a list."""
+
+    if not levels:
+        return None
+
+    return [level for level in levels.split(",") if level.strip()]
 
 
 @router.get("/questions", response_model=list[QuestionOut])
@@ -21,34 +36,47 @@ async def get_questions(
         default=None,
         description="Comma-separated CEFR levels, e.g. A1,A2",
     ),
+    mode: str = Query(default="regular", pattern="^(regular|weak)$"),
     user=Depends(get_current_user),
     vocabulary: VocabularyRepository = Depends(get_vocabulary_repository),
     progress: ProgressRepository = Depends(get_progress_repository),
 ) -> list[QuestionOut]:
     """Return the next article questions for the logged-in user."""
 
-    level_list = (
-        [level for level in levels.split(",") if level.strip()]
-        if levels
-        else None
-    )
-
-    rows = select_questions(
+    questions = select_questions(
         vocabulary,
         progress,
         user["id"],
         count,
-        level_list,
+        _parse_levels(levels),
+        mode,
     )
 
     return [
         QuestionOut(
-            word_id=row["id"],
-            german=row["german"],
-            level=row["level"],
+            word_id=question["id"],
+            german=question["german"],
+            level=question["level"],
         )
-        for row in rows
+        for question in questions
     ]
+
+
+@router.get("/overview")
+async def get_overview(
+    levels: str | None = Query(default=None),
+    user=Depends(get_current_user),
+    vocabulary: VocabularyRepository = Depends(get_vocabulary_repository),
+    progress: ProgressRepository = Depends(get_progress_repository),
+) -> dict:
+    """Return how many words are due, new and weak for the user."""
+
+    return get_review_overview(
+        vocabulary,
+        progress,
+        user["id"],
+        _parse_levels(levels),
+    )
 
 
 @router.post("/answer", response_model=AnswerResponse)
@@ -66,4 +94,31 @@ async def submit_answer(
         body.response_ms,
     )
 
-    return AnswerResponse(**result)
+    hint = None
+
+    if not result["is_correct"]:
+        hint = get_article_hint(
+            result["german"],
+            result["correct_article"],
+        )
+
+    return AnswerResponse(**result, hint=hint)
+
+
+@router.post("/rounds", status_code=201)
+async def save_round(
+    body: RoundRequest,
+    user=Depends(get_current_user),
+    progress: ProgressRepository = Depends(get_progress_repository),
+) -> dict:
+    """Record a finished practice round."""
+
+    progress.record_round(
+        user["id"],
+        body.mode,
+        body.total,
+        body.correct,
+        body.duration_ms,
+    )
+
+    return {"status": "saved"}

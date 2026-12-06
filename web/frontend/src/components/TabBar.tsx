@@ -33,7 +33,7 @@ export default function TabBar({ active, onChange }: Props) {
               aria-current={isActive ? "page" : undefined}
               className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-xs font-semibold ${
                 isActive
-                  ? "text-der dark:text-blue-400"
+                  ? "text-accent-text"
                   : "text-stone-500 dark:text-stone-400"
               }`}
             >
