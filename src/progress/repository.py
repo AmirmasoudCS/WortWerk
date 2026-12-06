@@ -1,4 +1,5 @@
 from src.database.database import Database
+from src.progress.srs import build_schedule
 from src.vocabulary.repository import InvalidArticleError
 from config.constants import VALID_ARTICLES, VALID_LEVELS
 
@@ -8,8 +9,15 @@ MASTERY_STREAK = 3
 MAX_COUNTED_RESPONSE_MS = 30_000
 
 
+ROUND_MODES = ("regular", "weak")
+
+
 class WordNotFoundError(Exception):
     """Raised when a vocabulary word does not exist."""
+
+
+class InvalidRoundError(Exception):
+    """Raised when a finished round has invalid values."""
 
 
 class ProgressRepository:
@@ -277,7 +285,7 @@ class ProgressRepository:
 
         for word_id, word in candidates[:limit]:
             row = self.db.fetch_one(
-                "SELECT german, article FROM vocabulary WHERE id = ?",
+                "SELECT german, article, level FROM vocabulary WHERE id = ?",
                 (word_id,),
             )
 
@@ -289,9 +297,104 @@ class ProgressRepository:
                     "word_id": word_id,
                     "german": row["german"],
                     "article": row["article"],
+                    "level": row["level"],
                     "attempts": word["attempts"],
                     "correct": word["correct"],
                 }
             )
 
         return weak_words
+
+    def get_schedule(self, user_id: int) -> dict[int, dict]:
+        """Return the spaced-repetition schedule of every word seen."""
+
+        attempts = self.db.fetch_all(
+            """
+            SELECT word_id, is_correct, created_at
+            FROM article_attempts
+            WHERE user_id = ?
+            ORDER BY id ASC
+            """,
+            (user_id,),
+        )
+
+        return build_schedule(attempts)
+
+    def record_round(
+        self,
+        user_id: int,
+        mode: str,
+        total: int,
+        correct: int,
+        duration_ms: int,
+    ) -> None:
+        """Record one finished practice round."""
+
+        if mode not in ROUND_MODES:
+            raise InvalidRoundError(
+                f"'{mode}' is not a valid round mode."
+            )
+
+        if total < 1 or correct < 0 or correct > total or duration_ms < 0:
+            raise InvalidRoundError("The round values are not valid.")
+
+        self.db.execute(
+            """
+            INSERT INTO practice_rounds (
+                user_id,
+                mode,
+                total,
+                correct,
+                duration_ms
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                user_id,
+                mode,
+                total,
+                correct,
+                duration_ms,
+            ),
+        )
+
+    def get_round_history(
+        self,
+        user_id: int,
+        limit: int = 10,
+    ) -> dict:
+        """Return the latest rounds and the best round per round size."""
+
+        rows = self.db.fetch_all(
+            """
+            SELECT mode, total, correct, duration_ms, created_at
+            FROM practice_rounds
+            WHERE user_id = ?
+            ORDER BY id DESC
+            """,
+            (user_id,),
+        )
+
+        rounds = [dict(row) for row in rows]
+        best_by_size: dict[int, dict] = {}
+
+        for round_ in rounds:
+            current = best_by_size.get(round_["total"])
+
+            if current is None or (
+                round_["correct"],
+                -round_["duration_ms"],
+            ) > (
+                current["correct"],
+                -current["duration_ms"],
+            ):
+                best_by_size[round_["total"]] = round_
+
+        return {
+            "rounds_played": len(rounds),
+            "recent": rounds[:limit],
+            "best": [
+                best_by_size[total]
+                for total in sorted(best_by_size)
+            ],
+        }
