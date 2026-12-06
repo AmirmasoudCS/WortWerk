@@ -6,7 +6,10 @@ from fastapi.staticfiles import StaticFiles
 
 from config.paths import ROOT, SQLITE_DATABASE
 from src.database.database import Database
-from src.progress.repository import WordNotFoundError
+from src.progress.repository import (
+    InvalidRoundError,
+    WordNotFoundError,
+)
 from src.users.repository import (
     DuplicateUserError,
     InvalidPasswordError,
@@ -27,6 +30,7 @@ ERROR_STATUS_CODES = {
     InvalidPasswordError: 422,
     InvalidArticleError: 422,
     InvalidLevelError: 422,
+    InvalidRoundError: 422,
     WordNotFoundError: 404,
 }
 

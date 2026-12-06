@@ -1,11 +1,55 @@
 @import "tailwindcss";
 
-/* Article colours: bg-der, bg-die, bg-das, ... */
+/* Dark mode follows the .dark class on <html>, set from the saved preference. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Article colours: bg-der, bg-die, bg-das, ... (these never change with the theme) */
 @theme {
   --color-der: #1d4ed8;
   --color-die: #be123c;
   --color-das: #15803d;
 }
+
+/* Theme colours: bg-accent, text-accent-fg, text-accent-text, bg-page, ... */
+@theme inline {
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-text: var(--accent-text);
+  --color-page: var(--page);
+}
+
+:root {
+  --accent: #1d4ed8;
+  --accent-fg: #ffffff;
+  --accent-text: #1d4ed8;
+  --page: color-mix(in srgb, var(--accent) 6%, #fafaf9);
+}
+
+html.dark {
+  --page: color-mix(in srgb, var(--accent) 12%, #0c0a09);
+}
+
+/* Accent colours: --accent is the fill, --accent-text is the accent used as text. */
+html[data-accent="blue"] { --accent: #1d4ed8; --accent-text: #1d4ed8; }
+html.dark[data-accent="blue"] { --accent-text: #60a5fa; }
+
+html[data-accent="purple"] { --accent: #7e22ce; --accent-text: #7e22ce; }
+html.dark[data-accent="purple"] { --accent-text: #c084fc; }
+
+html[data-accent="pink"] { --accent: #db2777; --accent-text: #be185d; }
+html.dark[data-accent="pink"] { --accent-text: #f472b6; }
+
+html[data-accent="yellow"] { --accent: #eab308; --accent-fg: #1c1917; --accent-text: #a16207; }
+html.dark[data-accent="yellow"] { --accent-text: #facc15; }
+
+html[data-accent="green"] { --accent: #047857; --accent-text: #047857; }
+html.dark[data-accent="green"] { --accent-text: #34d399; }
+
+html[data-accent="orange"] { --accent: #c2410c; --accent-text: #c2410c; }
+html.dark[data-accent="orange"] { --accent-text: #fb923c; }
+
+html[data-accent="teal"] { --accent: #0f766e; --accent-text: #0f766e; }
+html.dark[data-accent="teal"] { --accent-text: #2dd4bf; }
 
 html,
 body,

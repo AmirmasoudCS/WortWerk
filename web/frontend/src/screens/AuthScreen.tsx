@@ -10,7 +10,7 @@ type Props = {
 
 const INPUT_CLASSES =
   "w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-base " +
-  "outline-none focus:border-der focus:ring-2 focus:ring-der/30 " +
+  "outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 " +
   "dark:border-stone-700 dark:bg-stone-900";
 
 export default function AuthScreen({ onAuthenticated }: Props) {
@@ -47,10 +47,10 @@ export default function AuthScreen({ onAuthenticated }: Props) {
   }
 
   return (
-    <div className="min-h-dvh bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-50">
+    <div className="min-h-dvh bg-page text-stone-900 dark:text-stone-50">
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-6 pt-[env(safe-area-inset-top)] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <h1 className="text-center text-4xl font-bold tracking-tight">
-          Wort<span className="text-der">W</span>erk
+          Wort<span className="text-accent-text">W</span>erk
         </h1>
 
         <p className="mt-2 text-center text-stone-500 dark:text-stone-400">
@@ -103,7 +103,7 @@ export default function AuthScreen({ onAuthenticated }: Props) {
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-xl bg-der py-3.5 text-lg font-semibold text-white active:scale-[0.98] disabled:opacity-60"
+            className="w-full rounded-xl bg-accent py-3.5 text-lg font-semibold text-accent-fg active:scale-[0.98] disabled:opacity-60"
           >
             {busy ? "Please wait…" : isRegister ? "Create profile" : "Log in"}
           </button>
