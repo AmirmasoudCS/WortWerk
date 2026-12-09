@@ -380,7 +380,7 @@ The script only replaces what is between the `vocabulary-table` markers in this 
 **Backend** (pytest) - from the project root:
 
 ```bash
-pip install -r requirements-dev.txt
+pip install -r requirements.txt
 pytest
 ```
 
