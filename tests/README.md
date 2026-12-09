@@ -4,18 +4,14 @@
 
 From the project root, with your virtual environment active:
 
-```python
-pip install -r requirements.txt
-pytest
-```
+    pip install -r requirements-dev.txt
+    pytest
 
 Useful variants:
 
-```python
-pytest tests/test_progress.py      # one file
-pytest -k weak                     # tests whose name contains "weak"
-pytest -x                          # stop at the first failure
-```
+    pytest tests/test_progress.py      # one file
+    pytest -k weak                     # tests whose name contains "weak"
+    pytest -x                          # stop at the first failure
 
 Tests use temporary databases, so your real `data/german.db` is never touched.
 
@@ -43,3 +39,27 @@ to insert answers at a chosen time, to simulate days of practice.
    invalid input, and a request without a token.
 3. Use `add_attempt(...)` with `timestamp_ago(...)` to simulate past practice.
 4. Run `pytest` before committing.
+
+## Frontend tests
+
+The React app has its own tests, run with Vitest from `web/frontend`:
+
+    npm test               # run everything once
+    npm run test:watch     # re-run on every save
+
+| File | Covers |
+| --- | --- |
+| `src/format.test.ts` | time formatting |
+| `src/settings.test.ts` | round settings stored on the device |
+| `src/preferences.test.ts` | theme, accent colour, vibration setting |
+| `src/api.test.ts` | the API client: token, errors, request URLs |
+| `src/screens/AuthScreen.test.tsx` | login and registration form |
+| `src/screens/QuizScreen.test.tsx` | start screen, answering, hints, vibration, round saving, weak mode |
+| `src/screens/ProfileScreen.test.tsx` | statistics, round history, settings, appearance |
+| `src/App.test.tsx` | session restore, tabs, weak practice from the profile, logout, theme |
+
+Shared setup is in `src/test/setup.ts`, and helpers (sample data, fake
+vibration and colour-scheme support) are in `src/test/helpers.ts`.
+
+When you add a screen or a feature, add a `*.test.tsx` file next to it. The
+screen tests replace `../api` with fakes, so no server is needed.
