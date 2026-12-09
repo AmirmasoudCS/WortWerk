@@ -97,7 +97,7 @@ Ideas and planned features for future versions of WortWerk.
 * [ ] Build a more complete German vocabulary trainer
 * [ ] Add configurable learning goals
 * [ ] Support more advanced German exercises
-* [ ] Consider a graphical interface in the future
+* [x] Consider a graphical interface in the future / PWA
 
 ---
 
