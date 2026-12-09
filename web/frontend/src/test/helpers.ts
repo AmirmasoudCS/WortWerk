@@ -1,0 +1,86 @@
+import { vi } from "vitest";
+
+import type {
+  ActivityDay,
+  RoundHistoryData,
+  Summary,
+  User,
+} from "../api";
+
+/** Make window.matchMedia report the given colour-scheme preference. */
+export function setPrefersDark(prefersDark: boolean): void {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (query: string) => ({
+      matches: query.includes("dark") ? prefersDark : false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+      onchange: null,
+    }),
+  });
+}
+
+/** Give the browser a vibrate function (jsdom has none), or remove it. */
+export function setVibrate(vibrate: ReturnType<typeof vi.fn> | undefined): void {
+  if (vibrate === undefined) {
+    Reflect.deleteProperty(navigator, "vibrate");
+    return;
+  }
+
+  Object.defineProperty(navigator, "vibrate", {
+    configurable: true,
+    writable: true,
+    value: vibrate,
+  });
+}
+
+export function makeUser(overrides: Partial<User> = {}): User {
+  return {
+    id: 1,
+    username: "anna",
+    display_name: "Anna K.",
+    created_at: "2026-12-05 17:40:00",
+    ...overrides,
+  };
+}
+
+export function makeSummary(overrides: Partial<Summary> = {}): Summary {
+  return {
+    attempts: 30,
+    correct: 24,
+    accuracy: 80,
+    avg_response_ms: 2500,
+    words_seen: 12,
+    words_mastered: 5,
+    words_total: 40,
+    by_article: {
+      der: { attempts: 10, correct: 8, avg_ms: 2000 },
+      die: { attempts: 12, correct: 10, avg_ms: 3000 },
+      das: { attempts: 8, correct: 6, avg_ms: null },
+    },
+    by_level: {
+      A1: { attempts: 30, correct: 24 },
+    },
+    ...overrides,
+  };
+}
+
+export function makeActivity(): ActivityDay[] {
+  return [];
+}
+
+export function makeRounds(
+  overrides: Partial<RoundHistoryData> = {},
+): RoundHistoryData {
+  return {
+    rounds_played: 0,
+    recent: [],
+    best: [],
+    ...overrides,
+  };
+}
