@@ -1,0 +1,317 @@
+"""End-to-end tests of the HTTP API (needs fastapi and httpx installed)."""
+
+from src.database.database import Database
+from src.progress.repository import MAX_COUNTED_RESPONSE_MS
+
+
+def register(client, username="anna", password="geheim123", display_name=None):
+    """Register a profile and return the raw response."""
+
+    return client.post(
+        "/api/auth/register",
+        json={
+            "username": username,
+            "password": password,
+            "display_name": display_name,
+        },
+    )
+
+
+def login_headers(client, username="anna"):
+    """Register a profile and return the headers that authenticate it."""
+
+    response = register(client, username)
+
+    assert response.status_code == 201
+
+    return {"Authorization": f"Bearer {response.json()['token']}"}
+
+
+def answer(client, headers, word_id, article, response_ms=1500):
+    return client.post(
+        "/api/practice/answer",
+        headers=headers,
+        json={"word_id": word_id, "article": article, "response_ms": response_ms},
+    )
+
+
+# ---------- health and accounts ----------
+
+
+def test_health(client):
+    response = client.get("/api/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+def test_register_returns_token_and_profile(client):
+    response = register(client, display_name="Anna K.")
+    body = response.json()
+
+    assert response.status_code == 201
+    assert body["token"]
+    assert body["user"]["username"] == "anna"
+    assert body["user"]["display_name"] == "Anna K."
+    assert "password" not in str(body)
+
+
+def test_register_duplicate_username_conflicts(client):
+    register(client)
+
+    assert register(client, username="ANNA").status_code == 409
+
+
+def test_register_rejects_bad_input(client):
+    assert register(client, username="x").status_code == 422
+    assert register(client, username="anna", password="kurz").status_code == 422
+
+
+def test_login_with_correct_password(client):
+    register(client)
+
+    response = client.post(
+        "/api/auth/login",
+        json={"username": "anna", "password": "geheim123"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["token"]
+
+
+def test_login_with_wrong_password_or_unknown_user(client):
+    register(client)
+
+    wrong = client.post("/api/auth/login", json={"username": "anna", "password": "falsch1234"})
+    unknown = client.post("/api/auth/login", json={"username": "nobody", "password": "geheim123"})
+
+    assert wrong.status_code == 401
+    assert unknown.status_code == 401
+    assert wrong.json()["detail"] == unknown.json()["detail"]
+
+
+def test_me_returns_the_logged_in_profile(client):
+    headers = login_headers(client)
+
+    response = client.get("/api/auth/me", headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["username"] == "anna"
+    assert response.json()["created_at"]
+
+
+def test_protected_routes_need_a_token(client):
+    for path in (
+        "/api/auth/me",
+        "/api/practice/questions",
+        "/api/practice/overview",
+        "/api/stats/summary",
+        "/api/stats/activity",
+        "/api/stats/weak-words",
+        "/api/stats/rounds",
+    ):
+        assert client.get(path).status_code == 401, path
+
+
+def test_tampered_token_is_rejected(client):
+    headers = login_headers(client)
+    headers["Authorization"] += "x"
+
+    assert client.get("/api/auth/me", headers=headers).status_code == 401
+
+
+# ---------- questions ----------
+
+
+def test_questions_never_reveal_the_answer(client):
+    headers = login_headers(client)
+
+    questions = client.get("/api/practice/questions?count=5", headers=headers).json()
+
+    assert len(questions) == 5
+    assert len({question["word_id"] for question in questions}) == 5
+
+    for question in questions:
+        assert set(question) == {"word_id", "german", "level"}
+
+
+def test_questions_respect_levels(client):
+    headers = login_headers(client)
+
+    questions = client.get("/api/practice/questions?levels=A2", headers=headers).json()
+
+    assert {question["german"] for question in questions} == {"Lampe", "Buch"}
+
+
+def test_questions_reject_invalid_level_and_mode(client):
+    headers = login_headers(client)
+
+    assert client.get("/api/practice/questions?levels=Z9", headers=headers).status_code == 422
+    assert client.get("/api/practice/questions?mode=bogus", headers=headers).status_code == 422
+    assert client.get("/api/practice/questions?count=0", headers=headers).status_code == 422
+
+
+# ---------- answers ----------
+
+
+def test_correct_answer_has_no_hint(client, api_words):
+    headers = login_headers(client)
+
+    response = answer(client, headers, api_words["Hund"], "der")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "is_correct": True,
+        "correct_article": "der",
+        "german": "Hund",
+        "hint": None,
+    }
+
+
+def test_wrong_answer_returns_correct_article_and_hint(client, api_words):
+    headers = login_headers(client)
+
+    body = answer(client, headers, api_words["Freiheit"], "der").json()
+
+    assert body["is_correct"] is False
+    assert body["correct_article"] == "die"
+    assert "-heit" in body["hint"]["text"]
+    assert body["hint"]["is_exception"] is False
+
+
+def test_wrong_answer_without_a_rule_has_no_hint(client, api_words):
+    headers = login_headers(client)
+
+    body = answer(client, headers, api_words["Hund"], "die").json()
+
+    assert body["is_correct"] is False
+    assert body["hint"] is None
+
+
+def test_answer_validation(client, api_words):
+    headers = login_headers(client)
+
+    assert answer(client, headers, api_words["Hund"], "den").status_code == 422
+    assert answer(client, headers, 9999, "der").status_code == 404
+    assert answer(client, headers, api_words["Hund"], "der", response_ms=-5).status_code == 422
+
+
+# ---------- weak words, overview, schedule ----------
+
+
+def test_weak_mode_returns_only_missed_words(client, api_words):
+    headers = login_headers(client)
+
+    assert client.get("/api/practice/questions?mode=weak", headers=headers).json() == []
+
+    answer(client, headers, api_words["Katze"], "das")
+    answer(client, headers, api_words["Hund"], "der")
+
+    questions = client.get("/api/practice/questions?mode=weak", headers=headers).json()
+
+    assert [question["german"] for question in questions] == ["Katze"]
+
+
+def test_overview_follows_the_answers(client, api_words):
+    headers = login_headers(client)
+
+    before = client.get("/api/practice/overview", headers=headers).json()
+
+    assert before == {"due": 0, "new": len(api_words), "weak": 0, "total": len(api_words)}
+
+    answer(client, headers, api_words["Katze"], "das")
+
+    after = client.get("/api/practice/overview", headers=headers).json()
+
+    assert after["due"] == 1
+    assert after["weak"] == 1
+    assert after["new"] == len(api_words) - 1
+
+
+# ---------- stats ----------
+
+
+def test_summary_after_answers(client, api_words):
+    headers = login_headers(client)
+
+    answer(client, headers, api_words["Hund"], "der", 2000)
+    answer(client, headers, api_words["Katze"], "das", 4000)
+    answer(client, headers, api_words["Haus"], "das", MAX_COUNTED_RESPONSE_MS + 1)
+
+    summary = client.get("/api/stats/summary", headers=headers).json()
+
+    assert summary["attempts"] == 3
+    assert summary["correct"] == 2
+    assert summary["words_seen"] == 3
+    assert summary["words_total"] == len(api_words)
+    assert summary["avg_response_ms"] == 3000
+    assert summary["by_article"]["die"]["correct"] == 0
+
+
+def test_activity_and_weak_words(client, api_words):
+    headers = login_headers(client)
+
+    answer(client, headers, api_words["Katze"], "das", 3000)
+
+    activity = client.get("/api/stats/activity?days=14", headers=headers).json()
+    weak = client.get("/api/stats/weak-words?limit=5", headers=headers).json()
+
+    assert len(activity) == 1
+    assert activity[0]["attempts"] == 1
+    assert [word["german"] for word in weak] == ["Katze"]
+    assert weak[0]["article"] == "die"
+
+
+def test_stats_are_separate_per_user(client, api_words):
+    anna = login_headers(client, "anna")
+    ben = login_headers(client, "ben_k")
+
+    answer(client, anna, api_words["Katze"], "das")
+
+    assert client.get("/api/stats/summary", headers=ben).json()["attempts"] == 0
+    assert client.get("/api/stats/weak-words", headers=ben).json() == []
+
+
+# ---------- rounds ----------
+
+
+def test_round_is_saved_and_appears_in_history(client):
+    headers = login_headers(client)
+
+    response = client.post(
+        "/api/practice/rounds",
+        headers=headers,
+        json={"mode": "regular", "total": 10, "correct": 9, "duration_ms": 48000},
+    )
+    history = client.get("/api/stats/rounds", headers=headers).json()
+
+    assert response.status_code == 201
+    assert history["rounds_played"] == 1
+    assert history["best"][0]["correct"] == 9
+    assert history["recent"][0]["duration_ms"] == 48000
+
+
+def test_invalid_rounds_are_rejected(client):
+    headers = login_headers(client)
+
+    for body in (
+        {"mode": "regular", "total": 10, "correct": 11, "duration_ms": 1000},
+        {"mode": "bogus", "total": 10, "correct": 5, "duration_ms": 1000},
+        {"mode": "regular", "total": 0, "correct": 0, "duration_ms": 1000},
+        {"mode": "regular", "total": 10, "correct": 5, "duration_ms": -1},
+    ):
+        response = client.post("/api/practice/rounds", headers=headers, json=body)
+
+        assert response.status_code == 422, body
+
+
+def test_api_uses_the_temporary_database(client, api_db_path):
+    """Registering through the API writes to the temporary test database."""
+
+    headers = login_headers(client)
+
+    with Database(api_db_path) as database:
+        count = database.fetch_one("SELECT COUNT(*) AS count FROM users")["count"]
+
+    assert headers
+    assert count == 1
