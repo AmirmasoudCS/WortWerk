@@ -1,34 +1,130 @@
 <div align="center">
 
-![WortWerk German Flag](./assets/images/german_flag/german2.jpg)
+![WortWerk German Flag](./assets/images/german_flag/banner.png)
 
 # WortWerk
 
-**A small CLI tool for practicing German vocabulary, articles, translations, and plurals.**
+**A German vocabulary trainer: a feature-rich CLI and an installable web app (PWA) for practicing articles - der, die, das.**
 
-*WortWerk is a personal project I'm building alongside my journey of learning German. The goal is to create a simple tool that I can actually use while learning.*
+*WortWerk is a personal project I'm building alongside my journey of learning German. The goal is to create simple tools that I can actually use while learning - at my desk and on my phone.*
 
 </div>
 <br>
+
+## 🧭 Two Ways to Use WortWerk
+
+| | 💻 CLI | 🌐 Web App (PWA) |
+| :-- | :-- | :-- |
+| **For** | Managing vocabulary, exports, all practice modes | Daily article practice on phone, tablet and laptop |
+| **Practice** | Article, translation and plural practice, quizzes | Articles only (der / die / das) |
+| **Accounts** | Single user | Profiles with their own progress |
+| **Progress** | JSON files in `history/` | Per-user progress in the database |
+| **Run it** | `python -m scripts.wortwerk` | `uvicorn web.api.main:app` |
+
+Both use the same vocabulary database (`data/german.db`).
 
 ## 📊 Current Vocabulary
 
 The current WortWerk vocabulary dataset is organized by German article and CEFR level:
 
+<!-- vocabulary-table:start -->
+
 | Article | A1 | A2 | B1 | B2 | C1 | C2 | Total |
 | :------ | --: | --: | --: | --: | --: | --: | ----: |
-| der     | 97 | 0 | 0 | 0 | 0 | 0 | 97 |
-| die     | 146 | 0 | 0 | 0 | 0 | 0 | 146 |
-| das     | 136 | 0 | 0 | 0 | 0 | 0 | 136 |
-| **Total** | **379** | **0** | **0** | **0** | **0** | **0** | **379** |
+| der     | 173 | 0 | 0 | 0 | 0 | 0 | 173 |
+| die     | 162 | 0 | 0 | 0 | 0 | 0 | 162 |
+| das     | 116 | 0 | 0 | 0 | 0 | 0 | 116 |
+| **Total** | **451** | **0** | **0** | **0** | **0** | **0** | **451** |
+
+<!-- vocabulary-table:end -->
 
 All the words are gathered from the **Starten Wir** book series.
 
-> **Dataset snapshot:** October 2026
+> **Dataset snapshot:** <!-- vocabulary-snapshot:start -->December 2026<!-- vocabulary-snapshot:end -->
 > The vocabulary dataset is continuously growing alongside my German-learning journey.
-> Run `python -m scripts.wortwerk stats` to view the current statistics.
+> Run `python -m scripts.wortwerk stats` to view the current statistics, or `python -m scripts.update_readme` to refresh the table above (see [Maintenance](#-maintenance)).
 
-## ✨ Features
+## 🌐 Web App (PWA)
+
+A mobile-first web app for one thing: getting the article right. It is installable on Android and iOS ("Add to Home Screen"), works in any modern browser, and adapts to the screen size.
+
+> The web app is deliberately focused on articles. There are no translations, plurals or quizzes in it - those stay in the CLI.
+
+### What it does
+
+- **👤 Profiles** - create a profile with a username and password. Passwords are stored as salted scrypt hashes; sessions use signed tokens.
+- **⏱️ Timed rounds** - choose 5, 10, 20 or 30 words, tap **Start**, and answer `der`, `die` or `das`. A clock runs during the round, and every answer is timed.
+- **🧠 Spaced repetition** - words you know come back less often, words you miss come back right away (see below).
+- **🎯 Weak-word practice** - one tap starts a round with only the words you got wrong and haven't recovered yet.
+- **💡 Article hints** - after a wrong answer you get a short tip based on the word's ending, such as "Words ending in -heit are always die". Exceptions are flagged instead of teaching the wrong rule.
+- **📈 Profile and stats** - accuracy, average answer time, accuracy and speed per article and per CEFR level, a 14-day activity chart (answers or speed), mastered words, and words to review.
+- **🏆 Round history** - your best score and time per round size, and your latest rounds.
+- **🎨 Themes** - light, dark or follow the device, plus seven accent colors (blue, purple, pink, yellow, green, orange, teal). The article colors (`der` blue, `die` red, `das` green) never change.
+- **📳 Vibration on wrong answers** - on devices that allow it (Android; iPhone and iPad browsers do not).
+
+### How the learning works
+
+Each word has its own schedule. After a correct answer the word moves up one step; a wrong answer sends it back to the start and makes it due again immediately.
+
+| Step | Next review after a correct answer |
+| :--- | :--- |
+| 1 | 1 day |
+| 2 | 3 days |
+| 3 | 7 days |
+| 4 | 14 days |
+| 5 | 30 days |
+| 6 | 60 days |
+
+- Extra practice on a word that is not due yet does not move it forward or push its review away - but a mistake always counts.
+- A round is made of due words first (most overdue first), mixed with a few new words so you keep making progress. If too few words are due, new words and then the words due soonest fill the round.
+- A word counts as **mastered** after three correct answers in a row.
+- Answers that take longer than 30 seconds are left out of the speed statistics (usually the phone was put down).
+
+### Run it
+
+Install the Python and Node.js dependencies once (the web app can use the same virtual environment as the CLI):
+
+```bash
+pip install -r requirements.txt -r web/requirements.txt
+cd web/frontend
+npm install
+```
+
+**Development** - two terminals:
+
+```bash
+# Terminal 1 - API, from the project root
+uvicorn web.api.main:app --reload --host 0.0.0.0
+
+# Terminal 2 - frontend
+cd web/frontend
+npm run dev
+```
+
+Open the address Vite prints (usually `http://localhost:5173`). To try it on your phone, connect it to the same Wi-Fi and open the **Network** address. The interactive API documentation is at `http://localhost:8000/docs`.
+
+**Production build** - the API then serves the built app by itself:
+
+```bash
+cd web/frontend
+npm run build
+cd ../..
+uvicorn web.api.main:app --host 0.0.0.0 --port 8000
+```
+
+The database tables for profiles and progress are created automatically on start.
+
+> **Installing on a phone needs HTTPS.** Over plain `http://192.168...` the app works in the browser, but "Add to Home Screen" and the offline shell only work on a secure (HTTPS) address. Use a reverse proxy or tunnel, or host it on a server.
+
+### Configuration
+
+| Setting | Purpose |
+| :-- | :-- |
+| `WORTWERK_SECRET` (environment variable) | Secret used to sign login sessions. If it is not set, a random key is created in `data/secret.key` on first start. |
+
+Keep `data/secret.key` out of Git (add it to `.gitignore`). Deleting it logs everyone out.
+
+## 💻 CLI Features
 
 ### 📚 Vocabulary Management
 Add, edit, delete, and search vocabulary. Filter by article or CEFR level, sort by ID/alphabetical order/level (with reverse option), and view overall vocabulary statistics.
@@ -122,6 +218,8 @@ history
 
 Each session records: date/time, session type, practice mode, selected CEFR levels, number of questions, correct/incorrect answers, accuracy, total answer time, and whether it was completed. Unfinished sessions are saved too. Per-word stats (attempts, correct, incorrect) are also tracked.
 
+> The web app keeps its own progress per user in the database (`users`, `article_attempts` and `practice_rounds` tables), separate from these CLI history files.
+
 **Run it:**
 ```bash
 python -m scripts.practice_mode --history
@@ -134,6 +232,7 @@ Colored, interactive terminal interface with clear validation messages, interact
 
 - Python 3.10+
 - SQLite (no external database server required)
+- For the web app: [Node.js](https://nodejs.org/) (LTS) to build and run the frontend
 
 ## 📸 Screenshots
 
@@ -173,6 +272,8 @@ Colored, interactive terminal interface with clear validation messages, interact
 </div>
 </br>
 
+<!-- TODO: add screenshots of the web app (practice, profile, themes) -->
+
 ## 📦 Installation
 
 ```bash
@@ -201,6 +302,8 @@ Install dependencies:
 ```bash
 pip install -r requirements.txt
 ```
+
+For the web app, also install its dependencies - see [Run it](#run-it).
 
 ## 🚀 Getting Started
 
@@ -256,7 +359,70 @@ Example:
 python -m scripts.wortwerk list --sort alphabetical
 ```
 
-> For Practice Mode, Quiz Mode, templates, and history details, see the [Features](#-features) section above.
+> For Practice Mode, Quiz Mode, templates, and history details, see the [CLI Features](#-cli-features) section above.
+
+## 🔧 Maintenance
+
+### Update the vocabulary table
+
+The table in [Current Vocabulary](#-current-vocabulary) is generated from the database:
+
+```bash
+python -m scripts.update_readme              # update the table and the snapshot date
+python -m scripts.update_readme --dry-run    # show the new table without changing the README
+python -m scripts.update_readme --check      # exit with 1 if the table is outdated
+```
+
+The script only replaces what is between the `vocabulary-table` markers in this file, and only changes the snapshot date when the numbers change. Words without a valid CEFR level are not shown in the table (the script tells you if there are any).
+
+## 🧪 Tests
+
+**Backend** (pytest) - from the project root:
+
+```bash
+pip install -r requirements.txt
+pytest
+```
+
+**Frontend** (Vitest + Testing Library):
+
+```bash
+cd web/frontend
+npm test
+```
+
+The tests use temporary databases, so your real `data/german.db` is never touched. See [tests/README.md](./tests/README.md) for what each test file covers and how to add tests with a new feature.
+
+## 🗂️ Project Structure
+
+```text
+WortWerk
+├── assets/                 images and screenshots
+├── config/                 colors, constants and paths
+├── data/                   german.db, quiz templates (and secret.key, not committed)
+├── exports/                csv, excel and pdf exports
+├── history/                CLI practice history (JSON)
+├── scripts/                CLI entry points
+│   ├── cli/                vocabulary commands
+│   ├── practice/           practice mode
+│   ├── quiz/               quiz mode and templates
+│   ├── utils/              export, formatting, helpers
+│   └── update_readme.py    refreshes the vocabulary table
+├── src/                    shared logic used by the CLI and the web app
+│   ├── database/           SQLite access and schema
+│   ├── hints/              article hint rules
+│   ├── progress/           answers, stats, spaced repetition, round history
+│   ├── users/              profiles and password hashing
+│   └── vocabulary/         vocabulary repository
+├── tests/                  backend tests (pytest)
+├── web/
+│   ├── api/                FastAPI app (routes, schemas, security)
+│   └── frontend/           React + TypeScript + Tailwind PWA (Vite)
+├── pytest.ini
+├── requirements.txt
+├── requirements-dev.txt
+└── roadmap.md
+```
 
 ## 🤝 Contributing
 
@@ -269,5 +435,7 @@ MIT License - see [LICENSE](./LICENSE) for the full text.
 ## 📌 Project Status
 
 WortWerk is an ongoing personal project that will evolve alongside my German-learning journey.
+
+**Coming up:** a desktop layout with keyboard shortcuts, hosting, password change and login rate limiting, and a daily goal.
 
 [🛣️ Roadmap](./roadmap.md)
