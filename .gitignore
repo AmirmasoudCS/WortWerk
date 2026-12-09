@@ -248,3 +248,4 @@ dist-ssr
 *.sw?
 
 to_agent.md
+AGENTS.md
