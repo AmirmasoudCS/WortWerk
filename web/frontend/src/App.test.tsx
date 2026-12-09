@@ -1,0 +1,141 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import App from "./App";
+import * as api from "./api";
+import { makeActivity, makeRounds, makeSummary, makeUser } from "./test/helpers";
+
+vi.mock("./api", async () => {
+  const actual = await vi.importActual<typeof import("./api")>("./api");
+
+  return {
+    ...actual,
+    hasToken: vi.fn(),
+    clearToken: vi.fn(),
+    getMe: vi.fn(),
+    getQuestions: vi.fn(),
+    getOverview: vi.fn(),
+    submitAnswer: vi.fn(),
+    saveRound: vi.fn(),
+    getSummary: vi.fn(),
+    getActivity: vi.fn(),
+    getWeakWords: vi.fn(),
+    getRoundHistory: vi.fn(),
+  };
+});
+
+const hasToken = vi.mocked(api.hasToken);
+const clearToken = vi.mocked(api.clearToken);
+const getMe = vi.mocked(api.getMe);
+const getQuestions = vi.mocked(api.getQuestions);
+const getOverview = vi.mocked(api.getOverview);
+
+function loggedIn() {
+  hasToken.mockReturnValue(true);
+  getMe.mockResolvedValue(makeUser());
+}
+
+describe("App", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    hasToken.mockReturnValue(false);
+    getQuestions.mockResolvedValue([{ word_id: 1, german: "Hund", level: "A1" }]);
+    getOverview.mockResolvedValue({ due: 0, new: 1, weak: 2, total: 1 });
+    vi.mocked(api.saveRound).mockResolvedValue({});
+    vi.mocked(api.getSummary).mockResolvedValue(makeSummary());
+    vi.mocked(api.getActivity).mockResolvedValue(makeActivity());
+    vi.mocked(api.getWeakWords).mockResolvedValue([
+      { word_id: 3, german: "Katze", article: "die", attempts: 4, correct: 1 },
+    ]);
+    vi.mocked(api.getRoundHistory).mockResolvedValue(makeRounds());
+  });
+
+  it("shows the login screen when nobody is logged in", () => {
+    render(<App />);
+
+    expect(screen.getByPlaceholderText("Username")).toBeInTheDocument();
+    expect(getMe).not.toHaveBeenCalled();
+  });
+
+  it("restores the session and opens the practice tab", async () => {
+    loggedIn();
+    render(<App />);
+
+    expect(await screen.findByText("Hallo, Anna K.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ready?" })).toBeInTheDocument();
+  });
+
+  it("drops an expired session", async () => {
+    hasToken.mockReturnValue(true);
+    getMe.mockRejectedValue(new api.ApiError(401, "Please log in again."));
+    render(<App />);
+
+    expect(await screen.findByPlaceholderText("Username")).toBeInTheDocument();
+    expect(clearToken).toHaveBeenCalled();
+  });
+
+  it("keeps the session when the server cannot be reached", async () => {
+    hasToken.mockReturnValue(true);
+    getMe.mockRejectedValue(new api.ApiError(0, "Cannot reach the server."));
+    render(<App />);
+
+    expect(await screen.findByPlaceholderText("Username")).toBeInTheDocument();
+    expect(clearToken).not.toHaveBeenCalled();
+  });
+
+  it("switches between the practice and profile tabs", async () => {
+    loggedIn();
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByRole("heading", { name: "Ready?" });
+    await user.click(screen.getByRole("button", { name: "Profile" }));
+
+    expect(await screen.findByRole("heading", { name: "Anna K." })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Practice" }));
+
+    expect(screen.queryByRole("heading", { name: "Anna K." })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Ready?" })).toBeInTheDocument();
+  });
+
+  it("starts a weak-word round from the profile", async () => {
+    loggedIn();
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByRole("heading", { name: "Ready?" });
+    await user.click(screen.getByRole("button", { name: "Profile" }));
+    await user.click(await screen.findByRole("button", { name: "Practise weak words" }));
+
+    await waitFor(() => expect(getQuestions).toHaveBeenLastCalledWith(10, [], "weak"));
+    expect(screen.queryByRole("heading", { name: "Anna K." })).toBeNull();
+  });
+
+  it("logs out from the profile and shows the login screen", async () => {
+    loggedIn();
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByRole("heading", { name: "Ready?" });
+    await user.click(screen.getByRole("button", { name: "Profile" }));
+    await user.click(await screen.findByRole("button", { name: "Log out" }));
+
+    expect(await screen.findByPlaceholderText("Username")).toBeInTheDocument();
+    expect(clearToken).toHaveBeenCalled();
+  });
+
+  it("applies the saved theme", async () => {
+    localStorage.setItem(
+      "wortwerk_preferences",
+      JSON.stringify({ mode: "dark", accent: "pink", vibrate: true }),
+    );
+    render(<App />);
+
+    await waitFor(() => {
+      expect(document.documentElement.classList.contains("dark")).toBe(true);
+    });
+    expect(document.documentElement.dataset.accent).toBe("pink");
+  });
+});
