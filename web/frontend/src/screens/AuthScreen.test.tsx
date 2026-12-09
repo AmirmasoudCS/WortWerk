@@ -1,0 +1,82 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import * as api from "../api";
+import { makeUser } from "../test/helpers";
+import AuthScreen from "./AuthScreen";
+
+vi.mock("../api", async () => {
+  const actual = await vi.importActual<typeof import("../api")>("../api");
+
+  return { ...actual, login: vi.fn(), register: vi.fn() };
+});
+
+const login = vi.mocked(api.login);
+const register = vi.mocked(api.register);
+
+function renderAuth() {
+  const onAuthenticated = vi.fn();
+  const user = userEvent.setup();
+
+  render(<AuthScreen onAuthenticated={onAuthenticated} />);
+
+  return { user, onAuthenticated };
+}
+
+describe("AuthScreen", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it("logs in with the trimmed username and the password", async () => {
+    login.mockResolvedValue(makeUser());
+    const { user, onAuthenticated } = renderAuth();
+
+    await user.type(screen.getByPlaceholderText("Username"), "  anna ");
+    await user.type(screen.getByPlaceholderText("Password"), "geheim123");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+
+    expect(login).toHaveBeenCalledWith("anna", "geheim123");
+    expect(onAuthenticated).toHaveBeenCalledWith(makeUser());
+  });
+
+  it("shows the error when the login fails", async () => {
+    login.mockRejectedValue(new Error("Incorrect username or password."));
+    const { user, onAuthenticated } = renderAuth();
+
+    await user.type(screen.getByPlaceholderText("Username"), "anna");
+    await user.type(screen.getByPlaceholderText("Password"), "falsch1234");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Incorrect username or password.",
+    );
+    expect(onAuthenticated).not.toHaveBeenCalled();
+  });
+
+  it("creates a profile with an optional display name", async () => {
+    register.mockResolvedValue(makeUser());
+    const { user, onAuthenticated } = renderAuth();
+
+    expect(screen.queryByPlaceholderText("Display name (optional)")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Create a new profile" }));
+    await user.type(screen.getByPlaceholderText("Username"), "anna");
+    await user.type(screen.getByPlaceholderText("Display name (optional)"), "Anna K.");
+    await user.type(screen.getByPlaceholderText(/Password/), "geheim123");
+    await user.click(screen.getByRole("button", { name: "Create profile" }));
+
+    expect(register).toHaveBeenCalledWith("anna", "geheim123", "Anna K.");
+    expect(onAuthenticated).toHaveBeenCalled();
+  });
+
+  it("can switch back from registering to logging in", async () => {
+    const { user } = renderAuth();
+
+    await user.click(screen.getByRole("button", { name: "Create a new profile" }));
+    await user.click(screen.getByRole("button", { name: "I already have a profile" }));
+
+    expect(screen.getByRole("button", { name: "Log in" })).toBeInTheDocument();
+  });
+});
