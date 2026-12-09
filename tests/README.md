@@ -4,14 +4,18 @@
 
 From the project root, with your virtual environment active:
 
-    pip install -r requirements-dev.txt
-    pytest
+```python
+pip install -r requirements.txt
+pytest
+```
 
 Useful variants:
 
-    pytest tests/test_progress.py      # one file
-    pytest -k weak                     # tests whose name contains "weak"
-    pytest -x                          # stop at the first failure
+```python
+pytest tests/test_progress.py      # one file
+pytest -k weak                     # tests whose name contains "weak"
+pytest -x                          # stop at the first failure
+```
 
 Tests use temporary databases, so your real `data/german.db` is never touched.
 
