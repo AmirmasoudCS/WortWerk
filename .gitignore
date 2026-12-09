@@ -246,3 +246,5 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+to_agent.md
