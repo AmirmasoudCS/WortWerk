@@ -1,0 +1,211 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  ApiError,
+  clearToken,
+  getMe,
+  getOverview,
+  getQuestions,
+  hasToken,
+  login,
+  register,
+  saveRound,
+} from "./api";
+
+const TOKEN_KEY = "wortwerk_token";
+
+const USER = {
+  id: 1,
+  username: "anna",
+  display_name: "Anna K.",
+  created_at: null,
+};
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function mockFetch(response: Response | Error) {
+  const fetchMock = vi.fn(async () => {
+    if (response instanceof Error) {
+      throw response;
+    }
+
+    // A response body can only be read once, so give every call its own copy.
+    return response.clone();
+  });
+
+  vi.stubGlobal("fetch", fetchMock);
+
+  return fetchMock;
+}
+
+function lastRequest(fetchMock: ReturnType<typeof mockFetch>) {
+  const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+
+  return { url, init, headers: init.headers as Headers };
+}
+
+describe("session token", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("login stores the token and returns the user", async () => {
+    const fetchMock = mockFetch(jsonResponse({ token: "abc", user: USER }));
+
+    const user = await login("anna", "geheim123");
+    const { url, init, headers } = lastRequest(fetchMock);
+
+    expect(user).toEqual(USER);
+    expect(localStorage.getItem(TOKEN_KEY)).toBe("abc");
+    expect(hasToken()).toBe(true);
+    expect(url).toBe("/api/auth/login");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body as string)).toEqual({
+      username: "anna",
+      password: "geheim123",
+    });
+    expect(headers.get("Content-Type")).toBe("application/json");
+  });
+
+  it("register sends the display name, or null when empty", async () => {
+    const fetchMock = mockFetch(jsonResponse({ token: "abc", user: USER }, 201));
+
+    await register("anna", "geheim123", "");
+
+    expect(JSON.parse(lastRequest(fetchMock).init.body as string)).toEqual({
+      username: "anna",
+      password: "geheim123",
+      display_name: null,
+    });
+  });
+
+  it("requests carry the token once logged in", async () => {
+    localStorage.setItem(TOKEN_KEY, "abc");
+    const fetchMock = mockFetch(jsonResponse(USER));
+
+    await getMe();
+
+    expect(lastRequest(fetchMock).headers.get("Authorization")).toBe("Bearer abc");
+  });
+
+  it("requests carry no Authorization header without a token", async () => {
+    const fetchMock = mockFetch(jsonResponse(USER));
+
+    await getMe();
+
+    expect(lastRequest(fetchMock).headers.get("Authorization")).toBeNull();
+  });
+
+  it("clearToken logs out", () => {
+    localStorage.setItem(TOKEN_KEY, "abc");
+
+    clearToken();
+
+    expect(hasToken()).toBe(false);
+  });
+});
+
+describe("errors", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("uses the message the server sends", async () => {
+    mockFetch(jsonResponse({ detail: "Incorrect username or password." }, 401));
+
+    await expect(login("anna", "wrong")).rejects.toMatchObject({
+      status: 401,
+      message: "Incorrect username or password.",
+    });
+  });
+
+  it("uses the first message of a validation error", async () => {
+    mockFetch(jsonResponse({ detail: [{ msg: "Field required" }] }, 422));
+
+    await expect(getMe()).rejects.toMatchObject({
+      status: 422,
+      message: "Field required",
+    });
+  });
+
+  it("falls back to a generic message for an unreadable error", async () => {
+    mockFetch(new Response("<html>oops</html>", { status: 500 }));
+
+    await expect(getMe()).rejects.toMatchObject({
+      status: 500,
+      message: "Something went wrong.",
+    });
+  });
+
+  it("reports a network failure with status 0", async () => {
+    mockFetch(new Error("offline"));
+
+    const error = await getMe().catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      status: 0,
+      message: "Cannot reach the server. Check your connection.",
+    });
+  });
+});
+
+describe("practice requests", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("asks for regular questions by default", async () => {
+    const fetchMock = mockFetch(jsonResponse([]));
+
+    await getQuestions(5);
+
+    expect(lastRequest(fetchMock).url).toBe("/api/practice/questions?count=5&mode=regular");
+  });
+
+  it("passes the mode and the levels", async () => {
+    const fetchMock = mockFetch(jsonResponse([]));
+
+    await getQuestions(10, ["A1", "A2"], "weak");
+
+    expect(lastRequest(fetchMock).url).toBe(
+      "/api/practice/questions?count=10&mode=weak&levels=A1,A2",
+    );
+  });
+
+  it("asks for the review overview, with or without levels", async () => {
+    const fetchMock = mockFetch(jsonResponse({ due: 0, new: 0, weak: 0, total: 0 }));
+
+    await getOverview();
+    await getOverview(["B1"]);
+
+    const urls = fetchMock.mock.calls.map((call) => (call as unknown as [string])[0]);
+
+    expect(urls).toEqual([
+      "/api/practice/overview",
+      "/api/practice/overview?levels=B1",
+    ]);
+  });
+
+  it("saves a finished round", async () => {
+    const fetchMock = mockFetch(jsonResponse({ status: "saved" }, 201));
+
+    await saveRound("regular", 10, 9, 48000);
+
+    const { url, init } = lastRequest(fetchMock);
+
+    expect(url).toBe("/api/practice/rounds");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body as string)).toEqual({
+      mode: "regular",
+      total: 10,
+      correct: 9,
+      duration_ms: 48000,
+    });
+  });
+});
