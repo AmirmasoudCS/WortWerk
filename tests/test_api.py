@@ -2,6 +2,11 @@
 
 from src.database.database import Database
 from src.progress.repository import MAX_COUNTED_RESPONSE_MS
+from src.users.rate_limit import (
+    MAX_FAILURES_PER_ADDRESS,
+    MAX_FAILURES_PER_USER,
+    WINDOW_SECONDS,
+)
 
 
 def register(client, username="anna", password="geheim123", display_name=None):
@@ -25,6 +30,22 @@ def login_headers(client, username="anna"):
     assert response.status_code == 201
 
     return {"Authorization": f"Bearer {response.json()['token']}"}
+
+
+def login_attempt(client, username="anna", password="geheim123"):
+    """Try to log in and return the raw response."""
+
+    return client.post(
+        "/api/auth/login",
+        json={"username": username, "password": password},
+    )
+
+
+def fail_logins(client, times, username="anna"):
+    """Make wrong login attempts that are answered with 401."""
+
+    for _ in range(times):
+        assert login_attempt(client, username, "falsch1234").status_code == 401
 
 
 def answer(client, headers, word_id, article, response_ms=1500):
@@ -112,12 +133,241 @@ def test_protected_routes_need_a_token(client):
     ):
         assert client.get(path).status_code == 401, path
 
+    for path in (
+        "/api/auth/change-password",
+        "/api/auth/delete-account",
+    ):
+        assert client.post(path, json={}).status_code == 401, path
+
 
 def test_tampered_token_is_rejected(client):
     headers = login_headers(client)
     headers["Authorization"] += "x"
 
     assert client.get("/api/auth/me", headers=headers).status_code == 401
+
+
+# ---------- login rate limiting ----------
+
+
+def test_login_is_blocked_after_repeated_failures(client):
+    register(client)
+    fail_logins(client, MAX_FAILURES_PER_USER)
+
+    response = login_attempt(client)
+
+    assert response.status_code == 429
+    assert "Too many failed attempts" in response.json()["detail"]
+    assert int(response.headers["Retry-After"]) > 0
+
+
+def test_blocked_login_rejects_even_the_correct_password(client):
+    register(client)
+    fail_logins(client, MAX_FAILURES_PER_USER)
+
+    assert login_attempt(client, password="geheim123").status_code == 429
+
+
+def test_login_works_again_after_the_wait(client, fake_clock):
+    register(client)
+    fail_logins(client, MAX_FAILURES_PER_USER)
+
+    fake_clock.advance(WINDOW_SECONDS)
+
+    assert login_attempt(client).status_code == 200
+
+
+def test_successful_login_resets_the_failure_count(client):
+    register(client)
+
+    fail_logins(client, MAX_FAILURES_PER_USER - 1)
+    assert login_attempt(client).status_code == 200
+    fail_logins(client, MAX_FAILURES_PER_USER - 1)
+
+    assert login_attempt(client).status_code == 200
+
+
+def test_unknown_usernames_are_blocked_too(client):
+    """Blocking does not reveal whether a username exists."""
+
+    fail_logins(client, MAX_FAILURES_PER_USER, username="niemand")
+
+    assert login_attempt(client, "niemand").status_code == 429
+
+
+def test_failures_count_whatever_the_username_case(client):
+    register(client)
+
+    for _ in range(MAX_FAILURES_PER_USER):
+        login_attempt(client, "ANNA", "falsch1234")
+
+    assert login_attempt(client, "anna").status_code == 429
+
+
+def test_blocking_one_username_leaves_others_alone(client):
+    register(client, "anna")
+    register(client, "ben_k")
+    fail_logins(client, MAX_FAILURES_PER_USER, username="anna")
+
+    assert login_attempt(client, "ben_k").status_code == 200
+
+
+def test_one_address_cannot_try_unlimited_usernames(client):
+    register(client)
+
+    for number in range(MAX_FAILURES_PER_ADDRESS):
+        fail_logins(client, 1, username=f"user{number}")
+
+    assert login_attempt(client).status_code == 429
+
+
+# ---------- change password ----------
+
+
+def change_password(client, headers, current="geheim123", new="neuespasswort"):
+    return client.post(
+        "/api/auth/change-password",
+        headers=headers,
+        json={"current_password": current, "new_password": new},
+    )
+
+
+def test_change_password_switches_to_the_new_password(client):
+    headers = login_headers(client)
+
+    response = change_password(client, headers)
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+    assert login_attempt(client, password="neuespasswort").status_code == 200
+    assert login_attempt(client, password="geheim123").status_code == 401
+
+
+def test_change_password_keeps_the_session_working(client):
+    headers = login_headers(client)
+
+    change_password(client, headers)
+
+    assert client.get("/api/auth/me", headers=headers).status_code == 200
+
+
+def test_change_password_with_wrong_current_password(client):
+    headers = login_headers(client)
+
+    response = change_password(client, headers, current="falsch1234")
+
+    assert response.status_code == 403
+    assert login_attempt(client, password="geheim123").status_code == 200
+
+
+def test_change_password_rejects_bad_new_passwords(client):
+    headers = login_headers(client)
+
+    assert change_password(client, headers, new="kurz").status_code == 422
+    assert change_password(client, headers, new="geheim123").status_code == 422
+    assert login_attempt(client, password="geheim123").status_code == 200
+
+
+def test_change_password_rejects_missing_fields(client):
+    headers = login_headers(client)
+
+    response = client.post(
+        "/api/auth/change-password",
+        headers=headers,
+        json={"current_password": "geheim123"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_change_password_only_changes_the_own_account(client):
+    anna = login_headers(client, "anna")
+    login_headers(client, "ben_k")
+
+    change_password(client, anna)
+
+    assert login_attempt(client, "ben_k", "geheim123").status_code == 200
+
+
+def test_wrong_current_passwords_are_rate_limited(client):
+    headers = login_headers(client)
+
+    for _ in range(MAX_FAILURES_PER_USER):
+        assert change_password(client, headers, current="falsch1234").status_code == 403
+
+    assert change_password(client, headers).status_code == 429
+    assert login_attempt(client).status_code == 429
+
+
+# ---------- delete account ----------
+
+
+def delete_account(client, headers, password="geheim123"):
+    return client.post(
+        "/api/auth/delete-account",
+        headers=headers,
+        json={"password": password},
+    )
+
+
+def test_delete_account_removes_the_profile(client):
+    headers = login_headers(client)
+
+    response = delete_account(client, headers)
+
+    assert response.status_code == 200
+    assert client.get("/api/auth/me", headers=headers).status_code == 401
+    assert login_attempt(client).status_code == 401
+
+
+def test_delete_account_with_wrong_password(client):
+    headers = login_headers(client)
+
+    response = delete_account(client, headers, password="falsch1234")
+
+    assert response.status_code == 403
+    assert client.get("/api/auth/me", headers=headers).status_code == 200
+
+
+def test_delete_account_rejects_missing_password(client):
+    headers = login_headers(client)
+
+    response = client.post(
+        "/api/auth/delete-account",
+        headers=headers,
+        json={},
+    )
+
+    assert response.status_code == 422
+
+
+def test_delete_account_removes_progress_but_not_other_users(client, api_words):
+    anna = login_headers(client, "anna")
+    ben = login_headers(client, "ben_k")
+
+    for headers in (anna, ben):
+        answer(client, headers, api_words["Hund"], "der")
+        client.post(
+            "/api/practice/rounds",
+            headers=headers,
+            json={"mode": "regular", "total": 10, "correct": 9, "duration_ms": 48000},
+        )
+
+    delete_account(client, anna)
+
+    assert client.get("/api/stats/summary", headers=anna).status_code == 401
+    assert client.get("/api/stats/summary", headers=ben).json()["attempts"] == 1
+    assert client.get("/api/stats/rounds", headers=ben).json()["rounds_played"] == 1
+
+
+def test_wrong_passwords_on_delete_are_rate_limited(client):
+    headers = login_headers(client)
+
+    for _ in range(MAX_FAILURES_PER_USER):
+        assert delete_account(client, headers, password="falsch1234").status_code == 403
+
+    assert delete_account(client, headers).status_code == 429
+    assert client.get("/api/auth/me", headers=headers).status_code == 200
 
 
 # ---------- questions ----------
