@@ -18,6 +18,7 @@ vi.mock("./api", async () => {
     getOverview: vi.fn(),
     submitAnswer: vi.fn(),
     saveRound: vi.fn(),
+    deleteAccount: vi.fn(),
     getSummary: vi.fn(),
     getActivity: vi.fn(),
     getWeakWords: vi.fn(),
@@ -124,6 +125,22 @@ describe("App", () => {
 
     expect(await screen.findByPlaceholderText("Username")).toBeInTheDocument();
     expect(clearToken).toHaveBeenCalled();
+  });
+
+  it("deletes the account from the profile and shows the login screen", async () => {
+    loggedIn();
+    vi.mocked(api.deleteAccount).mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByRole("heading", { name: "Ready?" });
+    await user.click(screen.getByRole("button", { name: "Profile" }));
+    await user.click(await screen.findByRole("button", { name: "Delete account" }));
+    await user.type(screen.getByLabelText("Password"), "geheim123");
+    await user.click(screen.getByRole("button", { name: "Delete my account" }));
+
+    expect(await screen.findByPlaceholderText("Username")).toBeInTheDocument();
+    expect(api.deleteAccount).toHaveBeenCalledWith("geheim123");
   });
 
   it("applies the saved theme", async () => {
