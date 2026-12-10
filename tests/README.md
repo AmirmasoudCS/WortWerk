@@ -19,7 +19,8 @@ Tests use temporary databases, so your real `data/german.db` is never touched.
 
 | File | Covers |
 | --- | --- |
-| `test_users.py` | profiles, passwords, login checks |
+| `test_users.py` | profiles, passwords, login checks, password change, account deletion |
+| `test_rate_limit.py` | failed-login throttling by username and address |
 | `test_security.py` | session tokens |
 | `test_progress.py` | answers, mastery, stats, weak words |
 | `test_rounds.py` | round history and best rounds |
@@ -29,8 +30,9 @@ Tests use temporary databases, so your real `data/german.db` is never touched.
 | `test_api.py` | the HTTP API end to end |
 
 `conftest.py` holds the shared fixtures (`db`, `users`, `progress`, `words`,
-`user_id`, `client`, ...). `helpers.py` holds the sample vocabulary and helpers
-to insert answers at a chosen time, to simulate days of practice.
+`user_id`, `client`, ...). `helpers.py` holds the sample vocabulary, helpers
+to insert answers at a chosen time, to simulate days of practice, and `FakeClock`,
+which the `login_guard` fixture uses so rate-limit tests can skip the waiting time.
 
 ## Adding a test with a new feature
 
@@ -52,7 +54,8 @@ The React app has its own tests, run with Vitest from `web/frontend`:
 | `src/format.test.ts` | time formatting |
 | `src/settings.test.ts` | round settings stored on the device |
 | `src/preferences.test.ts` | theme, accent colour, vibration setting |
-| `src/api.test.ts` | the API client: token, errors, request URLs |
+| `src/api.test.ts` | the API client: token, errors, request URLs, account requests |
+| `src/components/AccountSettings.test.tsx` | change password and delete account forms |
 | `src/screens/AuthScreen.test.tsx` | login and registration form |
 | `src/screens/QuizScreen.test.tsx` | start screen, answering, hints, vibration, round saving, weak mode |
 | `src/screens/ProfileScreen.test.tsx` | statistics, round history, settings, appearance |
