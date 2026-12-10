@@ -53,6 +53,7 @@ A mobile-first web app for one thing: getting the article right. It is installab
 ### What it does
 
 - **👤 Profiles** - create a profile with a username and password. Passwords are stored as salted scrypt hashes; sessions use signed tokens.
+- **🔐 Account basics** - change your password or delete your account (and all its progress) from the Profile tab. Failed logins are rate limited: after 5 wrong passwords an account is blocked for up to 15 minutes, and one client address after 20.
 - **⏱️ Timed rounds** - choose 5, 10, 20 or 30 words, tap **Start**, and answer `der`, `die` or `das`. A clock runs during the round, and every answer is timed.
 - **🧠 Spaced repetition** - words you know come back less often, words you miss come back right away (see below).
 - **🎯 Weak-word practice** - one tap starts a round with only the words you got wrong and haven't recovered yet.
@@ -412,7 +413,7 @@ WortWerk
 │   ├── database/           SQLite access and schema
 │   ├── hints/              article hint rules
 │   ├── progress/           answers, stats, spaced repetition, round history
-│   ├── users/              profiles and password hashing
+│   ├── users/              profiles, password hashing, login rate limiting
 │   └── vocabulary/         vocabulary repository
 ├── tests/                  backend tests (pytest)
 ├── web/
@@ -436,6 +437,6 @@ MIT License - see [LICENSE](./LICENSE) for the full text.
 
 WortWerk is an ongoing personal project that will evolve alongside my German-learning journey.
 
-**Coming up:** a desktop layout with keyboard shortcuts, hosting, password change and login rate limiting, and a daily goal.
+**Coming up:** a desktop layout with keyboard shortcuts, hosting, and a daily goal.
 
 [🛣️ Roadmap](./roadmap.md)

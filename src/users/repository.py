@@ -22,6 +22,14 @@ class InvalidPasswordError(Exception):
     """Raised when a password does not meet the length rules."""
 
 
+class IncorrectPasswordError(Exception):
+    """Raised when the current password given for a change is wrong."""
+
+
+class UserNotFoundError(Exception):
+    """Raised when a user ID does not exist."""
+
+
 class UserRepository:
     """Handles user profile database operations."""
 
@@ -85,6 +93,45 @@ class UserRepository:
 
         return user
 
+    def change_password(
+        self,
+        user_id: int,
+        current_password: str,
+        new_password: str,
+    ) -> None:
+        """Replace a user's password after checking the current one."""
+
+        user = self._require_user(user_id)
+
+        self._check_current_password(user, current_password)
+        self._validate_password(new_password)
+
+        if new_password == current_password:
+            raise InvalidPasswordError(
+                "The new password must be different from the current one."
+            )
+
+        self.db.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?",
+            (
+                self._hash_password(new_password),
+                user_id,
+            ),
+        )
+
+    def delete_user(self, user_id: int, password: str) -> None:
+        """Delete a user and all their progress after checking the password."""
+
+        user = self._require_user(user_id)
+
+        self._check_current_password(user, password)
+
+        # Attempts and rounds go with the user (ON DELETE CASCADE).
+        self.db.execute(
+            "DELETE FROM users WHERE id = ?",
+            (user_id,),
+        )
+
     def get_by_username(self, username: str):
         """Return a user by username (case-insensitive)."""
 
@@ -100,6 +147,22 @@ class UserRepository:
             "SELECT * FROM users WHERE id = ?",
             (user_id,),
         )
+
+    def _require_user(self, user_id: int):
+        """Return a user by ID, or raise if there is none."""
+
+        user = self.get_user(user_id)
+
+        if user is None:
+            raise UserNotFoundError(f"There is no user with ID {user_id}.")
+
+        return user
+
+    def _check_current_password(self, user, password: str) -> None:
+        """Raise if the password does not match the user's stored one."""
+
+        if not self._verify_password(password, user["password_hash"]):
+            raise IncorrectPasswordError("The current password is incorrect.")
 
     @staticmethod
     def _validate_username(username: str) -> None:

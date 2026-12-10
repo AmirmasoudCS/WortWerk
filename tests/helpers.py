@@ -16,6 +16,21 @@ SAMPLE_WORDS = [
 ]
 
 
+class FakeClock:
+    """A clock that only moves when told to, for rate-limit tests."""
+
+    def __init__(self, start: float = 1000.0):
+        self.now = start
+
+    def __call__(self) -> float:
+        return self.now
+
+    def advance(self, seconds: float) -> None:
+        """Move the clock forward."""
+
+        self.now += seconds
+
+
 def seed_words(db) -> dict[str, int]:
     """Add the sample words and return their IDs by German word."""
 

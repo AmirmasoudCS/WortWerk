@@ -10,10 +10,13 @@ from src.progress.repository import (
     InvalidRoundError,
     WordNotFoundError,
 )
+from src.users.rate_limit import TooManyAttemptsError
 from src.users.repository import (
     DuplicateUserError,
+    IncorrectPasswordError,
     InvalidPasswordError,
     InvalidUsernameError,
+    UserNotFoundError,
 )
 from src.vocabulary.repository import (
     InvalidArticleError,
@@ -26,6 +29,9 @@ FRONTEND_DIST = ROOT / "web" / "frontend" / "dist"
 
 ERROR_STATUS_CODES = {
     DuplicateUserError: 409,
+    IncorrectPasswordError: 403,
+    TooManyAttemptsError: 429,
+    UserNotFoundError: 404,
     InvalidUsernameError: 422,
     InvalidPasswordError: 422,
     InvalidArticleError: 422,
@@ -58,9 +64,16 @@ def _register_error_handlers() -> None:
             exc: Exception,
             status_code: int = status_code,
         ) -> JSONResponse:
+            headers = None
+            retry_after = getattr(exc, "retry_after", None)
+
+            if retry_after is not None:
+                headers = {"Retry-After": str(retry_after)}
+
             return JSONResponse(
                 status_code=status_code,
                 content={"detail": str(exc)},
+                headers=headers,
             )
 
         app.add_exception_handler(exception_class, handler)

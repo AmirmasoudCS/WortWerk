@@ -2,9 +2,10 @@ import pytest
 
 from src.database.database import Database
 from src.progress.repository import ProgressRepository
+from src.users.rate_limit import LoginGuard
 from src.users.repository import UserRepository
 from src.vocabulary.repository import VocabularyRepository
-from tests.helpers import seed_words
+from tests.helpers import FakeClock, seed_words
 
 
 @pytest.fixture
@@ -82,7 +83,21 @@ def api_words(api_db_path):
 
 
 @pytest.fixture
-def client(api_db_path, api_words, monkeypatch):
+def fake_clock():
+    """A clock the tests move by hand, used by the login guard."""
+
+    return FakeClock()
+
+
+@pytest.fixture
+def login_guard(fake_clock):
+    """A fresh login guard for each API test, driven by the fake clock."""
+
+    return LoginGuard(clock=fake_clock)
+
+
+@pytest.fixture
+def client(api_db_path, api_words, login_guard, monkeypatch):
     """A test client whose API uses a temporary database.
 
     The client is deliberately not used as a context manager, so the
@@ -92,7 +107,7 @@ def client(api_db_path, api_words, monkeypatch):
     from fastapi.testclient import TestClient
 
     from web.api import security
-    from web.api.deps import get_db
+    from web.api.deps import get_db, get_login_guard
     from web.api.main import app
 
     monkeypatch.setenv("WORTWERK_SECRET", "test-secret")
@@ -108,6 +123,7 @@ def client(api_db_path, api_words, monkeypatch):
             database.close()
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_login_guard] = lambda: login_guard
 
     yield TestClient(app)
 

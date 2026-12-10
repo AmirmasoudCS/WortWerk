@@ -16,6 +16,7 @@ import type {
   User,
   WeakWord,
 } from "../api";
+import AccountSettings from "../components/AccountSettings";
 import AppearanceSettings from "../components/AppearanceSettings";
 import RoundHistory from "../components/RoundHistory";
 import { formatSeconds } from "../format";
@@ -393,6 +394,8 @@ export default function ProfileScreen({
         preferences={preferences}
         onChange={onPreferencesChange}
       />
+
+      <AccountSettings onLogout={onLogout} />
 
       <button
         type="button"
