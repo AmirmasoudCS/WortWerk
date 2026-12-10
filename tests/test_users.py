@@ -2,9 +2,12 @@ import pytest
 
 from src.users.repository import (
     DuplicateUserError,
+    IncorrectPasswordError,
     InvalidPasswordError,
     InvalidUsernameError,
+    UserNotFoundError,
 )
+from tests.helpers import add_attempt
 
 
 def test_create_user_stores_profile(users):
@@ -130,3 +133,140 @@ def test_get_user_missing(users):
     """A missing user ID returns nothing."""
 
     assert users.get_user(999) is None
+
+
+def test_change_password_replaces_the_password(users):
+    """After a change, only the new password works."""
+
+    user_id = users.create_user("anna", "geheim123")
+
+    users.change_password(user_id, "geheim123", "neuespasswort")
+
+    assert users.authenticate("anna", "neuespasswort") is not None
+    assert users.authenticate("anna", "geheim123") is None
+
+
+def test_change_password_stores_a_new_salted_hash(users):
+    """The stored hash changes and is still not plain text."""
+
+    user_id = users.create_user("anna", "geheim123")
+    before = users.get_user(user_id)["password_hash"]
+
+    users.change_password(user_id, "geheim123", "neuespasswort")
+    after = users.get_user(user_id)["password_hash"]
+
+    assert after != before
+    assert after.startswith("scrypt$")
+    assert "neuespasswort" not in after
+
+
+def test_change_password_needs_the_current_password(users):
+    """A wrong current password changes nothing."""
+
+    user_id = users.create_user("anna", "geheim123")
+
+    with pytest.raises(IncorrectPasswordError):
+        users.change_password(user_id, "falsch1234", "neuespasswort")
+
+    assert users.authenticate("anna", "geheim123") is not None
+
+
+def test_change_password_rejects_a_short_new_password(users):
+    """The new password follows the same length rule as a new profile."""
+
+    user_id = users.create_user("anna", "geheim123")
+
+    with pytest.raises(InvalidPasswordError):
+        users.change_password(user_id, "geheim123", "kurz")
+
+    assert users.authenticate("anna", "geheim123") is not None
+
+
+def test_change_password_rejects_the_same_password(users):
+    """The new password has to differ from the current one."""
+
+    user_id = users.create_user("anna", "geheim123")
+
+    with pytest.raises(InvalidPasswordError):
+        users.change_password(user_id, "geheim123", "geheim123")
+
+
+def test_change_password_leaves_other_users_alone(users):
+    """Changing one password does not touch another user."""
+
+    anna = users.create_user("anna", "geheim123")
+    users.create_user("ben_k", "geheim123")
+
+    users.change_password(anna, "geheim123", "neuespasswort")
+
+    assert users.authenticate("ben_k", "geheim123") is not None
+
+
+def test_change_password_for_missing_user(users):
+    """An unknown user ID is reported."""
+
+    with pytest.raises(UserNotFoundError):
+        users.change_password(999, "geheim123", "neuespasswort")
+
+
+def test_delete_user_removes_the_profile(users):
+    """A deleted profile cannot be read or used to log in."""
+
+    user_id = users.create_user("anna", "geheim123")
+
+    users.delete_user(user_id, "geheim123")
+
+    assert users.get_user(user_id) is None
+    assert users.authenticate("anna", "geheim123") is None
+
+
+def test_delete_user_needs_the_password(users):
+    """A wrong password keeps the profile."""
+
+    user_id = users.create_user("anna", "geheim123")
+
+    with pytest.raises(IncorrectPasswordError):
+        users.delete_user(user_id, "falsch1234")
+
+    assert users.get_user(user_id) is not None
+
+
+def test_delete_user_removes_their_progress(db, users, words):
+    """Answers and rounds go with the user; other users keep theirs."""
+
+    anna = users.create_user("anna", "geheim123")
+    ben = users.create_user("ben_k", "geheim123")
+
+    for user_id in (anna, ben):
+        add_attempt(db, user_id, words["Hund"], True)
+        db.execute(
+            """
+            INSERT INTO practice_rounds (user_id, mode, total, correct, duration_ms)
+            VALUES (?, 'regular', 10, 9, 48000)
+            """,
+            (user_id,),
+        )
+
+    users.delete_user(anna, "geheim123")
+
+    for table in ("article_attempts", "practice_rounds"):
+        remaining = db.fetch_all(f"SELECT user_id FROM {table}")
+
+        assert [row["user_id"] for row in remaining] == [ben]
+
+
+def test_delete_user_frees_the_username(users):
+    """The username can be registered again after the account is gone."""
+
+    user_id = users.create_user("anna", "geheim123")
+
+    users.delete_user(user_id, "geheim123")
+
+    assert users.create_user("anna", "anderes456")
+
+
+def test_delete_missing_user(users):
+    """An unknown user ID is reported."""
+
+    with pytest.raises(UserNotFoundError):
+        users.delete_user(999, "geheim123")
