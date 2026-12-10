@@ -5,9 +5,15 @@ from fastapi import Depends, Header, HTTPException, status
 from config.paths import SQLITE_DATABASE
 from src.database.database import Database
 from src.progress.repository import ProgressRepository
+from src.users.rate_limit import LoginGuard
 from src.users.repository import UserRepository
 from src.vocabulary.repository import VocabularyRepository
 from web.api.security import verify_token
+
+
+# One guard for the whole process. Its counters are kept in memory, so they
+# reset when the server restarts and are not shared between worker processes.
+_login_guard = LoginGuard()
 
 
 # These dependencies are async on purpose: FastAPI then runs them and the
@@ -48,6 +54,12 @@ async def get_progress_repository(
     """Return the progress repository for this request."""
 
     return ProgressRepository(db)
+
+
+async def get_login_guard() -> LoginGuard:
+    """Return the login guard shared by all requests."""
+
+    return _login_guard
 
 
 async def get_current_user(
