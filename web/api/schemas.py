@@ -16,6 +16,19 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class ChangePasswordRequest(BaseModel):
+    """Body of a password change request."""
+
+    current_password: str
+    new_password: str
+
+
+class DeleteAccountRequest(BaseModel):
+    """Body of an account deletion request."""
+
+    password: str
+
+
 class UserOut(BaseModel):
     """Public information about a user profile."""
 
