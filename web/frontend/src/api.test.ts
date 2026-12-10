@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   ApiError,
+  changePassword,
   clearToken,
+  deleteAccount,
   getMe,
   getOverview,
   getQuestions,
@@ -207,5 +209,59 @@ describe("practice requests", () => {
       correct: 9,
       duration_ms: 48000,
     });
+  });
+});
+
+describe("account requests", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(TOKEN_KEY, "abc");
+  });
+
+  it("changes the password", async () => {
+    const fetchMock = mockFetch(jsonResponse({ status: "ok" }));
+
+    await changePassword("geheim123", "neuespasswort");
+
+    const { url, init, headers } = lastRequest(fetchMock);
+
+    expect(url).toBe("/api/auth/change-password");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body as string)).toEqual({
+      current_password: "geheim123",
+      new_password: "neuespasswort",
+    });
+    expect(headers.get("Authorization")).toBe("Bearer abc");
+    expect(hasToken()).toBe(true);
+  });
+
+  it("reports a wrong current password and keeps the session", async () => {
+    mockFetch(jsonResponse({ detail: "The current password is incorrect." }, 403));
+
+    await expect(changePassword("falsch1234", "neuespasswort")).rejects.toMatchObject({
+      status: 403,
+      message: "The current password is incorrect.",
+    });
+    expect(hasToken()).toBe(true);
+  });
+
+  it("deleting the account sends the password and drops the token", async () => {
+    const fetchMock = mockFetch(jsonResponse({ status: "deleted" }));
+
+    await deleteAccount("geheim123");
+
+    const { url, init } = lastRequest(fetchMock);
+
+    expect(url).toBe("/api/auth/delete-account");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body as string)).toEqual({ password: "geheim123" });
+    expect(hasToken()).toBe(false);
+  });
+
+  it("a failed deletion keeps the token", async () => {
+    mockFetch(jsonResponse({ detail: "The current password is incorrect." }, 403));
+
+    await expect(deleteAccount("falsch1234")).rejects.toMatchObject({ status: 403 });
+    expect(hasToken()).toBe(true);
   });
 });
