@@ -279,6 +279,16 @@ describe("ProfileScreen", () => {
     });
   });
 
+  it("has an account section for the password and deleting the account", async () => {
+    renderProfile();
+
+    expect(screen.getByRole("heading", { name: "Account" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change password" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete account" })).toBeInTheDocument();
+
+    await screen.findByText("Accuracy");
+  });
+
   it("logs out from the button", async () => {
     const { user, onLogout } = renderProfile();
 
