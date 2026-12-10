@@ -148,6 +148,28 @@ export function getMe(): Promise<User> {
   return request<User>("/auth/me");
 }
 
+export function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<unknown> {
+  return request<unknown>("/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+    }),
+  });
+}
+
+export async function deleteAccount(password: string): Promise<void> {
+  await request<unknown>("/auth/delete-account", {
+    method: "POST",
+    body: JSON.stringify({ password }),
+  });
+
+  clearToken();
+}
+
 export function getQuestions(
   count: number,
   levels: string[] = [],
