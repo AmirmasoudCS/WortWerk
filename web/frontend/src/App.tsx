@@ -103,8 +103,8 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-dvh flex-col bg-page pt-[env(safe-area-inset-top)] text-stone-900 dark:text-stone-50">
-      <div className="flex-1 overflow-y-auto">
+    <div className="flex h-dvh flex-col bg-page md:flex-row pt-[env(safe-area-inset-top)] text-stone-900 dark:text-stone-50">
+      <div className="min-w-0 flex-1 overflow-y-auto">
         {/* The quiz stays mounted so switching tabs doesn't lose the round. */}
         <div className={tab === "practice" ? "h-full" : "hidden"}>
           <QuizScreen
