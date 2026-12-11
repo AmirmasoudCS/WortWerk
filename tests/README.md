@@ -57,7 +57,8 @@ The React app has its own tests, run with Vitest from `web/frontend`:
 | `src/api.test.ts` | the API client: token, errors, request URLs, account requests |
 | `src/components/AccountSettings.test.tsx` | change password and delete account forms |
 | `src/screens/AuthScreen.test.tsx` | login and registration form |
-| `src/screens/QuizScreen.test.tsx` | start screen, answering, hints, vibration, round saving, weak mode |
+| `src/screens/QuizScreen.test.tsx` | start screen, answering, keyboard shortcuts, hints, vibration, round saving, weak mode |
+| `src/components/TabBar.test.tsx` | tab navigation and the shortcut list |
 | `src/screens/ProfileScreen.test.tsx` | statistics, round history, settings, appearance |
 | `src/App.test.tsx` | session restore, tabs, weak practice from the profile, logout, theme |
 

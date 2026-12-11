@@ -148,7 +148,7 @@ export default function ProfileScreen({
   const since = memberSince(user.created_at);
 
   return (
-    <div className="mx-auto w-full max-w-md space-y-5 px-5 pt-5 pb-8">
+    <div className="mx-auto w-full max-w-md space-y-5 md:max-w-2xl px-5 pt-5 pb-8">
       <section className={`${CARD_CLASSES} flex items-center gap-4`}>
         <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent text-2xl font-bold text-accent-fg">
           {user.display_name.charAt(0).toUpperCase()}
@@ -191,7 +191,7 @@ export default function ProfileScreen({
 
       {data !== null && data.summary.attempts > 0 && (
         <>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
             <StatTile label="Accuracy" value={`${Math.round(data.summary.accuracy)}%`} />
             <StatTile
               label="Avg answer time"

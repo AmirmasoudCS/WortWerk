@@ -24,6 +24,16 @@ const AUTO_ADVANCE_MS = 900;
 const CLOCK_TICK_MS = 250;
 const VIBRATION_PATTERN = [90, 60, 90];
 
+// Keyboard shortcuts: 1, 2 and 3 answer; Enter starts and continues.
+const KEY_ARTICLES: Record<string, Article> = {
+  "1": "der",
+  "2": "die",
+  "3": "das",
+};
+
+const KEY_HINT_CLASSES =
+  "ml-3 hidden rounded-md border border-current/40 px-2 py-0.5 align-middle text-sm font-semibold opacity-70 md:inline-block";
+
 type Phase =
   | "loading"
   | "ready"
@@ -54,6 +64,22 @@ type Props = {
   onModeChange: (mode: PracticeMode) => void;
   onUnauthorized: () => void;
 };
+
+/** True while the user is typing into a form field. */
+function isTyping(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    target.closest("input, textarea, select, [contenteditable='true']") !== null
+  );
+}
+
+/** True when the key press belongs to a focused button or link. */
+function isInteractive(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    target.closest("button, a, input, textarea, select, [contenteditable='true']") !== null
+  );
+}
 
 const LINK_BUTTON_CLASSES =
   "mt-6 rounded-lg px-3 py-2 text-sm font-semibold text-accent-text underline-offset-4 hover:underline";
@@ -271,6 +297,44 @@ export default function QuizScreen({
     }
   }
 
+  // Re-attached on every render so it always sees the current round state.
+  useEffect(() => {
+    if (!active) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) {
+        return;
+      }
+
+      const article = KEY_ARTICLES[event.key];
+
+      if (article && phase === "asking" && !isTyping(event.target)) {
+        event.preventDefault();
+        void choose(article);
+        return;
+      }
+
+      // Enter on a focused button or link keeps its normal meaning.
+      if (event.key !== "Enter" || isInteractive(event.target)) {
+        return;
+      }
+
+      if (phase === "ready") {
+        event.preventDefault();
+        startRound();
+      } else if (phase === "feedback") {
+        event.preventDefault();
+        next();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  });
+
   const total = questions.length;
   const answered = index + (phase === "feedback" ? 1 : 0);
   const progressPercent = total > 0 ? (answered / total) * 100 : 0;
@@ -285,7 +349,7 @@ export default function QuizScreen({
 
   function buttonClasses(article: Article): string {
     const base =
-      "h-24 rounded-2xl text-3xl font-bold shadow-sm transition active:scale-95 disabled:active:scale-100 ";
+      "h-24 rounded-2xl text-3xl font-bold shadow-sm transition md:h-28 active:scale-95 disabled:active:scale-100 ";
 
     if (phase === "feedback" && result) {
       if (article === result.correct_article) {
@@ -299,7 +363,7 @@ export default function QuizScreen({
   }
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-5 pt-4 pb-5">
+    <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-5 pt-4 pb-5 md:max-w-xl md:px-8 md:py-8">
       <header className="flex items-center justify-between text-sm text-stone-500 dark:text-stone-400">
         <span>Hallo, {user.display_name}</span>
         {inRound ? (
@@ -430,9 +494,12 @@ export default function QuizScreen({
           <button
             type="button"
             onClick={startRound}
-            className="h-24 rounded-2xl bg-accent text-3xl font-bold text-accent-fg shadow-sm active:scale-95"
+            className="h-24 rounded-2xl bg-accent text-3xl font-bold text-accent-fg shadow-sm active:scale-95 md:h-28"
           >
             Start
+            <span aria-hidden="true" className={KEY_HINT_CLASSES}>
+              Enter
+            </span>
           </button>
         </>
       )}
@@ -511,7 +578,7 @@ export default function QuizScreen({
 
             <h2
               lang="de"
-              className="mt-4 max-w-full text-5xl font-bold hyphens-auto break-words"
+              className="mt-4 max-w-full text-5xl font-bold hyphens-auto break-words md:text-6xl"
             >
               {question.german}
             </h2>
@@ -553,13 +620,16 @@ export default function QuizScreen({
             <button
               type="button"
               onClick={next}
-              className="h-24 rounded-2xl bg-stone-900 text-2xl font-bold text-white active:scale-95 dark:bg-stone-100 dark:text-stone-900"
+              className="h-24 rounded-2xl bg-stone-900 text-2xl font-bold text-white active:scale-95 md:h-28 dark:bg-stone-100 dark:text-stone-900"
             >
               Continue
+              <span aria-hidden="true" className={KEY_HINT_CLASSES}>
+                Enter
+              </span>
             </button>
           ) : (
             <div className="grid grid-cols-3 gap-3">
-              {ARTICLES.map((article) => (
+              {ARTICLES.map((article, position) => (
                 <button
                   key={article}
                   type="button"
@@ -569,6 +639,9 @@ export default function QuizScreen({
                   aria-pressed={chosen === article}
                 >
                   {article}
+                  <span aria-hidden="true" className={KEY_HINT_CLASSES}>
+                    {position + 1}
+                  </span>
                 </button>
               ))}
             </div>

@@ -337,4 +337,135 @@ describe("QuizScreen", () => {
       expect(getQuestions).toHaveBeenCalledTimes(2);
     });
   });
+
+  describe("keyboard shortcuts", () => {
+    it.each([
+      ["1", "der"],
+      ["2", "die"],
+      ["3", "das"],
+    ])("answers with the key %s", async (key, article) => {
+      submitAnswer.mockResolvedValue(correct("Hund", "der"));
+      const { user } = renderQuiz();
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard(key);
+
+      expect(submitAnswer).toHaveBeenCalledWith(1, article, expect.any(Number));
+    });
+
+    it("ignores other keys", async () => {
+      const { user } = renderQuiz();
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard("4a");
+
+      expect(submitAnswer).not.toHaveBeenCalled();
+    });
+
+    it("ignores number keys pressed with Ctrl", async () => {
+      const { user } = renderQuiz();
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard("{Control>}1{/Control}");
+
+      expect(submitAnswer).not.toHaveBeenCalled();
+    });
+
+    it("ignores the keys while the practice tab is hidden", async () => {
+      const { user } = renderQuiz({ active: false });
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard("1");
+
+      expect(submitAnswer).not.toHaveBeenCalled();
+    });
+
+    it("answers only once per question", async () => {
+      submitAnswer.mockResolvedValue(wrong("Hund", "die"));
+      const { user } = renderQuiz();
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard("1");
+      await user.keyboard("2");
+
+      expect(submitAnswer).toHaveBeenCalledTimes(1);
+    });
+
+    it("starts the round with Enter", async () => {
+      const { user } = renderQuiz();
+
+      await screen.findByRole("heading", { name: "Ready?" });
+      await user.keyboard("{Enter}");
+
+      expect(screen.getByRole("heading", { name: "Hund" })).toBeInTheDocument();
+    });
+
+    it("continues with Enter after a wrong answer", async () => {
+      submitAnswer.mockResolvedValue(wrong("Hund", "die"));
+      const { user } = renderQuiz();
+
+      await screen.findByRole("heading", { name: "Ready?" });
+      await user.keyboard("{Enter}");
+      await user.keyboard("1");
+      await screen.findByRole("button", { name: "Continue" });
+      await user.keyboard("{Enter}");
+
+      expect(await screen.findByRole("heading", { name: "Freiheit" })).toBeInTheDocument();
+    });
+
+    it("skips the short pause after a correct answer with Enter", async () => {
+      submitAnswer.mockResolvedValue(correct("Hund", "der"));
+      const { user } = renderQuiz();
+
+      await screen.findByRole("heading", { name: "Ready?" });
+      await user.keyboard("{Enter}");
+      await user.keyboard("1");
+      await screen.findByText("Richtig!");
+      await user.keyboard("{Enter}");
+
+      expect(screen.getByRole("heading", { name: "Freiheit" })).toBeInTheDocument();
+    });
+
+    it("leaves Enter alone while a button has the focus", async () => {
+      getOverview.mockResolvedValue({ ...OVERVIEW, weak: 4 });
+      const { user, onModeChange } = renderQuiz();
+
+      await screen.findByRole("heading", { name: "Ready?" });
+      await user.tab();
+
+      expect(screen.getByRole("button", { name: /Practise weak words/ })).toHaveFocus();
+
+      await user.keyboard("{Enter}");
+
+      expect(onModeChange).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("heading", { name: "Ready?" })).toBeInTheDocument();
+    });
+
+    it("does not skip the result screen with Enter", async () => {
+      submitAnswer
+        .mockResolvedValueOnce(wrong("Hund", "der"))
+        .mockResolvedValueOnce(wrong("Freiheit", "die"));
+      const { user } = renderQuiz();
+
+      await screen.findByRole("heading", { name: "Ready?" });
+      await user.keyboard("{Enter}");
+      await user.keyboard("2");
+      await screen.findByRole("button", { name: "Continue" });
+      await user.keyboard("{Enter}");
+      await screen.findByRole("heading", { name: "Freiheit" });
+      await user.keyboard("1");
+      await screen.findByRole("button", { name: "Continue" });
+      await user.keyboard("{Enter}");
+      await screen.findByText("Round complete");
+      await user.keyboard("{Enter}");
+
+      expect(screen.getByText("Round complete")).toBeInTheDocument();
+      expect(getQuestions).toHaveBeenCalledTimes(1);
+    });
+  });
 });
