@@ -27,7 +27,7 @@ Tests use temporary databases, so your real `data/german.db` is never touched.
 | `test_srs.py` | spaced-repetition schedule |
 | `test_selection.py` | which words a round contains |
 | `test_word_list.py` | word status (new, learning, weak, mastered), days until due, the word list per user |
-| `test_hints.py` | article hint rules |
+| `test_hints.py` | article hint rules and the rules overview (agrees with the hints) |
 | `test_api.py` | the HTTP API end to end |
 
 `conftest.py` holds the shared fixtures (`db`, `users`, `progress`, `words`,
@@ -61,6 +61,8 @@ The React app has its own tests, run with Vitest from `web/frontend`:
 | `src/screens/AuthScreen.test.tsx` | login and registration form |
 | `src/screens/QuizScreen.test.tsx` | start screen, answering, keyboard shortcuts, hints, vibration, round saving, weak mode |
 | `src/components/TabBar.test.tsx` | tab navigation and the shortcut list |
+| `src/rules.test.ts` | rules page helpers: article filter, grouping, summaries |
+| `src/screens/RulesScreen.test.tsx` | rules page: groups, cards, word lists, filter, errors |
 | `src/screens/WordsScreen.test.tsx` | word list: loading, search, filters, status, errors |
 | `src/screens/ProfileScreen.test.tsx` | statistics, round history, settings, appearance |
 | `src/App.test.tsx` | session restore, tabs (practice, words, profile), weak practice from the profile, logout, theme |
