@@ -5,7 +5,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as api from "../api";
 import { DEFAULT_PREFERENCES } from "../preferences";
-import { makeActivity, makeRounds, makeSummary, makeUser, setVibrate } from "../test/helpers";
+import {
+  makeActivity,
+  makeForecast,
+  makeRounds,
+  makeSummary,
+  makeUser,
+  setVibrate,
+} from "../test/helpers";
 import ProfileScreen from "./ProfileScreen";
 
 vi.mock("../api", async () => {
@@ -17,6 +24,7 @@ vi.mock("../api", async () => {
     getActivity: vi.fn(),
     getWeakWords: vi.fn(),
     getRoundHistory: vi.fn(),
+    getForecast: vi.fn(),
   };
 });
 
@@ -24,6 +32,7 @@ const getSummary = vi.mocked(api.getSummary);
 const getActivity = vi.mocked(api.getActivity);
 const getWeakWords = vi.mocked(api.getWeakWords);
 const getRoundHistory = vi.mocked(api.getRoundHistory);
+const getForecast = vi.mocked(api.getForecast);
 
 const ROUND = {
   mode: "regular" as const,
@@ -67,6 +76,7 @@ describe("ProfileScreen", () => {
     getActivity.mockResolvedValue(makeActivity());
     getWeakWords.mockResolvedValue([]);
     getRoundHistory.mockResolvedValue(makeRounds());
+    getForecast.mockResolvedValue(makeForecast());
   });
 
   it("shows who is logged in", async () => {
@@ -277,6 +287,23 @@ describe("ProfileScreen", () => {
         vibrate: false,
       });
     });
+  });
+
+  it("shows the review forecast once the user has answered", async () => {
+    getForecast.mockResolvedValue(makeForecast({ due_now: 7 }));
+    renderProfile();
+
+    expect(await screen.findByRole("heading", { name: "Review forecast" })).toBeInTheDocument();
+    expect(screen.getByText("Due now").previousElementSibling).toHaveTextContent("7");
+  });
+
+  it("does not show a forecast before the first answer", async () => {
+    getSummary.mockResolvedValue(makeSummary({ attempts: 0 }));
+    renderProfile();
+
+    await screen.findByText(/Practise a round/);
+
+    expect(screen.queryByRole("heading", { name: "Review forecast" })).toBeNull();
   });
 
   it("has an account section for the password and deleting the account", async () => {

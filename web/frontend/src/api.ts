@@ -259,6 +259,17 @@ export function getWordList(): Promise<WordListItem[]> {
   return request<WordListItem[]>("/stats/words");
 }
 
+export type Forecast = {
+  due_now: number;
+  days: number[];
+  later: number;
+  new_words: number;
+};
+
+export function getForecast(): Promise<Forecast> {
+  return request<Forecast>("/stats/forecast");
+}
+
 export type RuleStrength = "always" | "nearly always" | "mostly";
 
 export type RuleWord = {

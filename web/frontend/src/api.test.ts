@@ -6,6 +6,7 @@ import {
   clearToken,
   deleteAccount,
   getArticleRules,
+  getForecast,
   getMe,
   getWordList,
   getOverview,
@@ -338,5 +339,30 @@ describe("ending rules request", () => {
     mockFetch(jsonResponse({ detail: "Please log in again." }, 401));
 
     await expect(getArticleRules()).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe("forecast request", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(TOKEN_KEY, "abc");
+  });
+
+  it("loads the forecast with the session token", async () => {
+    const forecast = { due_now: 3, days: [2, 1, 0, 4, 0, 0, 1], later: 12, new_words: 5 };
+    const fetchMock = mockFetch(jsonResponse(forecast));
+
+    await expect(getForecast()).resolves.toEqual(forecast);
+
+    const { url, headers } = lastRequest(fetchMock);
+
+    expect(url).toBe("/api/stats/forecast");
+    expect(headers.get("Authorization")).toBe("Bearer abc");
+  });
+
+  it("reports an expired session", async () => {
+    mockFetch(jsonResponse({ detail: "Please log in again." }, 401));
+
+    await expect(getForecast()).rejects.toMatchObject({ status: 401 });
   });
 });

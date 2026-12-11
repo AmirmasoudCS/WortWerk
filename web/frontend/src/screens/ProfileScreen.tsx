@@ -4,6 +4,7 @@ import {
   ApiError,
   ARTICLES,
   getActivity,
+  getForecast,
   getRoundHistory,
   getSummary,
   getWeakWords,
@@ -11,6 +12,7 @@ import {
 import type {
   ActivityDay,
   AnswerCounts,
+  Forecast,
   RoundHistoryData,
   Summary,
   User,
@@ -18,6 +20,7 @@ import type {
 } from "../api";
 import AccountSettings from "../components/AccountSettings";
 import AppearanceSettings from "../components/AppearanceSettings";
+import ForecastCard from "../components/ForecastCard";
 import RoundHistory from "../components/RoundHistory";
 import { formatSeconds } from "../format";
 import type { Preferences } from "../preferences";
@@ -42,6 +45,7 @@ type ProfileData = {
   activity: ActivityDay[];
   weakWords: WeakWord[];
   rounds: RoundHistoryData;
+  forecast: Forecast;
 };
 
 type Props = {
@@ -115,14 +119,15 @@ export default function ProfileScreen({
     setError("");
 
     try {
-      const [summary, activity, weakWords, rounds] = await Promise.all([
+      const [summary, activity, weakWords, rounds, forecast] = await Promise.all([
         getSummary(),
         getActivity(ACTIVITY_DAYS),
         getWeakWords(WEAK_WORD_LIMIT),
         getRoundHistory(ROUND_HISTORY_LIMIT),
+        getForecast(),
       ]);
 
-      setData({ summary, activity, weakWords, rounds });
+      setData({ summary, activity, weakWords, rounds, forecast });
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) {
         onLogout();
@@ -204,6 +209,8 @@ export default function ProfileScreen({
             />
             <StatTile label="Words mastered" value={String(data.summary.words_mastered)} />
           </div>
+
+          <ForecastCard forecast={data.forecast} />
 
           <section className={CARD_CLASSES}>
             <h2 className={SECTION_TITLE_CLASSES}>Mastery</h2>

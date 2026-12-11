@@ -7,6 +7,7 @@ import type {
   User,
   WordListItem,
   ArticleRule,
+  Forecast,
 } from "../api";
 
 /** Make window.matchMedia report the given colour-scheme preference. */
@@ -112,6 +113,16 @@ export function makeRule(overrides: Partial<ArticleRule> = {}): ArticleRule {
     note: null,
     follows: [],
     exceptions: [],
+    ...overrides,
+  };
+}
+
+export function makeForecast(overrides: Partial<Forecast> = {}): Forecast {
+  return {
+    due_now: 3,
+    days: [2, 1, 0, 4, 0, 0, 1],
+    later: 12,
+    new_words: 5,
     ...overrides,
   };
 }
