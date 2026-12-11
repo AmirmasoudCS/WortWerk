@@ -6,6 +6,7 @@ import type {
   Summary,
   User,
   WordListItem,
+  ArticleRule,
 } from "../api";
 
 /** Make window.matchMedia report the given colour-scheme preference. */
@@ -96,6 +97,21 @@ export function makeWord(overrides: Partial<WordListItem> = {}): WordListItem {
     attempts: 0,
     correct: 0,
     due_in_days: null,
+    ...overrides,
+  };
+}
+
+export function makeRule(overrides: Partial<ArticleRule> = {}): ArticleRule {
+  return {
+    kind: "ending",
+    title: "-heit",
+    article: "die",
+    strength: "always",
+    description: "Words ending in -heit are always die.",
+    example: "die Gesundheit",
+    note: null,
+    follows: [],
+    exceptions: [],
     ...overrides,
   };
 }
