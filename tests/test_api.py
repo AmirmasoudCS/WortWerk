@@ -131,10 +131,7 @@ def test_protected_routes_need_a_token(client):
         "/api/stats/weak-words",
         "/api/stats/rounds",
         "/api/stats/words",
-<<<<<<< HEAD
         "/api/stats/forecast",
-=======
->>>>>>> origin/main
         "/api/hints/rules",
     ):
         assert client.get(path).status_code == 401, path
@@ -437,7 +434,6 @@ def test_word_list_is_separate_for_each_user(client, api_words):
     assert get_word_list(client, ben)["Hund"]["attempts"] == 0
 
 
-<<<<<<< HEAD
 # ---------- review forecast ----------
 
 
@@ -486,8 +482,6 @@ def test_forecast_is_separate_for_each_user(client, api_words):
     assert get_forecast(client, ben)["new_words"] == len(api_words)
 
 
-=======
->>>>>>> origin/main
 # ---------- hint rules ----------
 
 
