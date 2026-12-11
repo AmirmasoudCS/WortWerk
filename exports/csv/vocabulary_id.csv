@@ -378,3 +378,75 @@ ID,German,Article,English,Plural,Level
 377,Pfeil,der,Arrow,Pfeile,A1
 378,Schloss,das,Palace,Schlösser,A1
 379,Strand,der,Beach,Strände,A1
+380,Leder,das,Leather,Leders,A1
+381,Glas,das,Glass,Gläser,A1
+382,Instrument,das,Instrument,Instrumente,A1
+383,Hand,die,Hand,Hände,A1
+384,Apparat,der,Device,Apparate,A1
+385,Comic,der,Comic,Comics,A1
+386,Börse,die,Purse,Börsen,A1
+387,Maschine,die,Machine,Maschinen,A1
+388,Ball,der,Ball,Bälle,A1
+389,Winter,der,Winter,Winter,A1
+390,Fotoapparat,der,Camera,Fotoapparate,A1
+391,Musikinstrument,das,Musical Instrument,Musikinstrumente,A1
+392,Kaffeemaschine,die,Coffee Machine,Kaffeemaschinen,A1
+393,Stern,der,Star,Sterne,A1
+394,Sommer,der,Summer,Sommer,A1
+395,Experte,der,Expert (M),Experten,A1
+396,Expertin,die,Expert (F),Expertinnen,A1
+397,Lust,die,Desire,Lüste,A1
+398,Kellner,der,Waiter,Kellner,A1
+399,Kellnerin,die,Waitress,Kellnerinnen,A1
+400,Nachspeise,die,Dessert,Nachspeisen,A1
+401,Steak,das,Steak,Steaks,A1
+402,Frühling,der,Spring,Frühlinge,A1
+403,Herbst,der,Autumn,Herbste,A1
+404,Meer,das,Sea,Meers,A1
+405,Segel,das,Sail,Segel,A1
+406,Berg,der,Mountain,Berge,A1
+407,Wald,der,Forest,Wälder,A1
+408,See,die,Sea,Seen,A1
+409,Urlaub,der,Vacation,Urlaube,A1
+410,Jahrezeit,die,Season,Jahrezeiten,A1
+411,Pension,die,Pension,Pensionen,A1
+412,Jugendherberge,die,Youth Hostel,Jugendherbergen,A1
+413,Appartement,das,Appartment,Appartemente,A1
+414,Übernachtung,die,Overnight Stay,Übernachtungen,A1
+415,Einzelzimmer,das,Single Room,Einzelzimmer,A1
+416,Doppelzimmer,das,Double Room,Doppelzimmer,A1
+417,Körper,der,Body,Körper,A1
+418,Arm,der,Arm,Arme,A1
+419,Bein,das,Leg,Beine,A1
+420,Auge,das,Eye,Augen,A1
+421,Haar,das,Hair,Haare,A1
+422,Mund,der,Mouth,Münder,A1
+423,Bauch,der,Stomach,Bäuche,A1
+424,Körperteil,der,Body Part,Körperteile,A1
+425,Prozent,das,Percent,Prozente,A1
+426,Statistik,die,Statistic,Statistiken,A1
+427,Sportart,die,Sport,Sportarten,A1
+428,Athlet,der,Athlete,Athleten,A1
+429,Turnier,das,Tournament,Turniere,A1
+430,Tennismatch,das,Tennis Match,Tennismatche,A1
+431,Trikot,das,Jersey,Trikots,A1
+432,Anzeige,die,Advertisement,Anzeigen,A1
+433,Sauna,die,Sauna,Saunen,A1
+434,Solarium,das,Sunbed,Solarien,A1
+435,Früh,die,Morning,-,A1
+436,Schnupfen,der,Cold,Schnupfen,A1
+437,Husten,der,Cough,Husten,A1
+438,Fieber,das,Fever,Fieber,A1
+439,Patient,der,Patient (M),Patienten,A1
+440,Patientin,die,Patient (F),Patientinnen,A1
+441,Pilot,der,Pilot (M),Piloten,A1
+442,Pilotin,die,Pilot (F),Pilotinnen,A1
+443,Journalist,der,Journalist (M),Journalisten,A1
+444,Journalistin,die,Journalst (F),Journalistinnen,A1
+445,Nützlichkeit,die,Utility,-,A1
+446,Werkstatt,die,Workshop,Werkstätten,A1
+447,Automechaniker,der,Mechanic (M),Automechaniker,A1
+448,Automechanikerin,die,Mechanic (F),Automechanikerinnen,A1
+449,Kunde,der,Customer,Kunden,A1
+450,Zeitung,die,Newspaper,Zeitungen,A1
+451,Forschungsstation,die,Research Station,Forschungsstationen,A1
