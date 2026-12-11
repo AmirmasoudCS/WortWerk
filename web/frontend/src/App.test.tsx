@@ -7,6 +7,7 @@ import * as api from "./api";
 import {
   makeActivity,
   makeRounds,
+  makeRule,
   makeSummary,
   makeUser,
   makeWord,
@@ -30,6 +31,7 @@ vi.mock("./api", async () => {
     getWeakWords: vi.fn(),
     getRoundHistory: vi.fn(),
     getWordList: vi.fn(),
+    getArticleRules: vi.fn(),
   };
 });
 
@@ -126,6 +128,23 @@ describe("App", () => {
 
     expect(screen.queryByRole("heading", { name: "Words" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Ready?" })).toBeInTheDocument();
+  });
+
+  it("opens the ending rules from the tab bar", async () => {
+    loggedIn();
+    vi.mocked(api.getArticleRules).mockResolvedValue([makeRule({ title: "-heit" })]);
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByRole("heading", { name: "Ready?" });
+    await user.click(screen.getByRole("button", { name: "Rules" }));
+
+    expect(await screen.findByRole("heading", { name: "Ending rules" })).toBeInTheDocument();
+    expect(await screen.findByRole("article", { name: "-heit" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Practice" }));
+
+    expect(screen.queryByRole("heading", { name: "Ending rules" })).toBeNull();
   });
 
   it("starts a weak-word round from the profile", async () => {
