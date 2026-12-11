@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { makeWord } from "./test/helpers";
 import {
   NO_FILTERS,
+  compareGerman,
   countByStatus,
   describeWord,
   filterWords,
@@ -124,6 +125,14 @@ describe("sortWords", () => {
     sortWords(original);
 
     expect(original[0].german).toBe("Zug");
+  });
+});
+
+describe("compareGerman", () => {
+  it("puts umlauts next to their letter", () => {
+    expect(compareGerman("Äpfel", "Auto")).toBeLessThan(0);
+    expect(compareGerman("Zug", "Äpfel")).toBeGreaterThan(0);
+    expect(compareGerman("Hund", "Hund")).toBe(0);
   });
 });
 

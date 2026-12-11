@@ -6,7 +6,10 @@ import {
   clearToken,
   deleteAccount,
   getArticleRules,
+<<<<<<< HEAD
   getForecast,
+=======
+>>>>>>> origin/main
   getMe,
   getWordList,
   getOverview,

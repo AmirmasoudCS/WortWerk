@@ -59,6 +59,7 @@ A mobile-first web app for one thing: getting the article right. It is installab
 - **🧠 Spaced repetition** - words you know come back less often, words you miss come back right away (see below).
 - **🎯 Weak-word practice** - one tap starts a round with only the words you got wrong and haven't recovered yet.
 - **💡 Article hints** - after a wrong answer you get a short tip based on the word's ending, such as "Words ending in -heit are always die". Exceptions are flagged instead of teaching the wrong rule.
+- **📖 Ending rules** - a Rules tab that lists the endings and groups behind the hints (-heit, -ung, -chen, days and months and so on), sorted by how reliable they are, with the words from your own vocabulary that follow each rule and the exceptions.
 - **📚 Word list** - a Words tab with every word, its article, level and your status for it (new, learning, weak or mastered), when it is due again, and your results. Search by typing (umlauts also work as `ae`, `oe`, `ue`, `ss`) and filter by status, article and level.
 - **📈 Profile and stats** - accuracy, average answer time, accuracy and speed per article and per CEFR level, a 14-day activity chart (answers or speed), mastered words, and words to review.
 - **🏆 Round history** - your best score and time per round size, and your latest rounds.

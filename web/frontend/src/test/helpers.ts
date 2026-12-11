@@ -7,7 +7,10 @@ import type {
   User,
   WordListItem,
   ArticleRule,
+<<<<<<< HEAD
   Forecast,
+=======
+>>>>>>> origin/main
 } from "../api";
 
 /** Make window.matchMedia report the given colour-scheme preference. */
