@@ -17,6 +17,18 @@ describe("TabBar", () => {
     );
   });
 
+  it("has a Words tab between Practice and Profile", () => {
+    render(<TabBar active="words" onChange={vi.fn()} />);
+
+    const tabs = screen.getAllByRole("button").map((button) => button.textContent);
+
+    expect(tabs).toEqual(["Practice", "Words", "Profile"]);
+    expect(screen.getByRole("button", { name: "Words" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
   it("reports the tab that was clicked", async () => {
     const onChange = vi.fn();
     const user = userEvent.setup();
