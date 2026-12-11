@@ -39,6 +39,16 @@ async def get_weak_words(
     return progress.get_weak_words(user["id"], limit)
 
 
+@router.get("/forecast")
+async def get_forecast(
+    user=Depends(get_current_user),
+    progress: ProgressRepository = Depends(get_progress_repository),
+) -> dict:
+    """Return the logged-in user's reviews due now and in the next days."""
+
+    return progress.get_forecast(user["id"])
+
+
 @router.get("/words")
 async def get_words(
     user=Depends(get_current_user),
