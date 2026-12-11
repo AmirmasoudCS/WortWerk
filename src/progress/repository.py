@@ -1,5 +1,8 @@
+from datetime import datetime
+
 from src.database.database import Database
-from src.progress.srs import build_schedule
+from src.progress.srs import build_schedule, utc_now
+from src.progress.word_list import build_word_list
 from src.vocabulary.repository import InvalidArticleError
 from config.constants import VALID_ARTICLES, VALID_LEVELS
 
@@ -319,6 +322,28 @@ class ProgressRepository:
         )
 
         return build_schedule(attempts)
+
+    def get_word_list(
+        self,
+        user_id: int,
+        now: datetime | None = None,
+    ) -> list[dict]:
+        """Return every vocabulary word with the user's status for it."""
+
+        words = self.db.fetch_all(
+            """
+            SELECT id, german, article, level
+            FROM vocabulary
+            ORDER BY id ASC
+            """
+        )
+
+        return build_word_list(
+            words,
+            self.get_word_stats(user_id),
+            self.get_schedule(user_id),
+            now or utc_now(),
+        )
 
     def record_round(
         self,
