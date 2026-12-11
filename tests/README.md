@@ -26,6 +26,7 @@ Tests use temporary databases, so your real `data/german.db` is never touched.
 | `test_rounds.py` | round history and best rounds |
 | `test_srs.py` | spaced-repetition schedule |
 | `test_selection.py` | which words a round contains |
+| `test_word_list.py` | word status (new, learning, weak, mastered), days until due, the word list per user |
 | `test_hints.py` | article hint rules |
 | `test_api.py` | the HTTP API end to end |
 
@@ -52,6 +53,7 @@ The React app has its own tests, run with Vitest from `web/frontend`:
 | File | Covers |
 | --- | --- |
 | `src/format.test.ts` | time formatting |
+| `src/words.test.ts` | word search (umlauts), filters, status counts, sorting, due text |
 | `src/settings.test.ts` | round settings stored on the device |
 | `src/preferences.test.ts` | theme, accent colour, vibration setting |
 | `src/api.test.ts` | the API client: token, errors, request URLs, account requests |
@@ -59,8 +61,9 @@ The React app has its own tests, run with Vitest from `web/frontend`:
 | `src/screens/AuthScreen.test.tsx` | login and registration form |
 | `src/screens/QuizScreen.test.tsx` | start screen, answering, keyboard shortcuts, hints, vibration, round saving, weak mode |
 | `src/components/TabBar.test.tsx` | tab navigation and the shortcut list |
+| `src/screens/WordsScreen.test.tsx` | word list: loading, search, filters, status, errors |
 | `src/screens/ProfileScreen.test.tsx` | statistics, round history, settings, appearance |
-| `src/App.test.tsx` | session restore, tabs, weak practice from the profile, logout, theme |
+| `src/App.test.tsx` | session restore, tabs (practice, words, profile), weak practice from the profile, logout, theme |
 
 Shared setup is in `src/test/setup.ts`, and helpers (sample data, fake
 vibration and colour-scheme support) are in `src/test/helpers.ts`.

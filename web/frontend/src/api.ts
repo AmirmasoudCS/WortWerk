@@ -242,6 +242,23 @@ export function getWeakWords(limit: number): Promise<WeakWord[]> {
   return request<WeakWord[]>(`/stats/weak-words?limit=${limit}`);
 }
 
+export type WordStatus = "new" | "learning" | "weak" | "mastered";
+
+export type WordListItem = {
+  word_id: number;
+  german: string;
+  article: Article;
+  level: string | null;
+  status: WordStatus;
+  attempts: number;
+  correct: number;
+  due_in_days: number | null;
+};
+
+export function getWordList(): Promise<WordListItem[]> {
+  return request<WordListItem[]>("/stats/words");
+}
+
 export type ReviewOverview = {
   due: number;
   new: number;

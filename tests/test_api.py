@@ -130,6 +130,7 @@ def test_protected_routes_need_a_token(client):
         "/api/stats/activity",
         "/api/stats/weak-words",
         "/api/stats/rounds",
+        "/api/stats/words",
     ):
         assert client.get(path).status_code == 401, path
 
@@ -368,6 +369,67 @@ def test_wrong_passwords_on_delete_are_rate_limited(client):
 
     assert delete_account(client, headers).status_code == 429
     assert client.get("/api/auth/me", headers=headers).status_code == 200
+
+
+# ---------- word list ----------
+
+
+def get_word_list(client, headers):
+    """Return the word list as a dict by German word."""
+
+    response = client.get("/api/stats/words", headers=headers)
+
+    assert response.status_code == 200
+
+    return {word["german"]: word for word in response.json()}
+
+
+def test_word_list_has_every_word_as_new_at_first(client, api_words):
+    headers = login_headers(client)
+
+    word_list = get_word_list(client, headers)
+
+    assert len(word_list) == len(api_words)
+    assert word_list["Hund"] == {
+        "word_id": api_words["Hund"],
+        "german": "Hund",
+        "article": "der",
+        "level": "A1",
+        "status": "new",
+        "attempts": 0,
+        "correct": 0,
+        "due_in_days": None,
+    }
+    assert {word["status"] for word in word_list.values()} == {"new"}
+
+
+def test_word_list_shows_the_progress_of_the_user(client, api_words):
+    headers = login_headers(client)
+
+    answer(client, headers, api_words["Hund"], "die")
+    answer(client, headers, api_words["Katze"], "die")
+
+    word_list = get_word_list(client, headers)
+
+    assert word_list["Hund"]["status"] == "weak"
+    assert word_list["Hund"]["attempts"] == 1
+    assert word_list["Hund"]["correct"] == 0
+    assert word_list["Hund"]["due_in_days"] == 0
+    assert word_list["Katze"]["status"] == "learning"
+    assert word_list["Katze"]["correct"] == 1
+    assert word_list["Katze"]["due_in_days"] == 1
+    assert word_list["Haus"]["status"] == "new"
+
+
+def test_word_list_is_separate_for_each_user(client, api_words):
+    anna = login_headers(client, "anna")
+    ben = login_headers(client, "ben_k")
+
+    answer(client, anna, api_words["Hund"], "die")
+
+    assert get_word_list(client, anna)["Hund"]["status"] == "weak"
+    assert get_word_list(client, ben)["Hund"]["status"] == "new"
+    assert get_word_list(client, ben)["Hund"]["attempts"] == 0
 
 
 # ---------- questions ----------

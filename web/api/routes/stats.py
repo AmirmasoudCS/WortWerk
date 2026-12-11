@@ -39,6 +39,16 @@ async def get_weak_words(
     return progress.get_weak_words(user["id"], limit)
 
 
+@router.get("/words")
+async def get_words(
+    user=Depends(get_current_user),
+    progress: ProgressRepository = Depends(get_progress_repository),
+) -> list[dict]:
+    """Return every word with the logged-in user's status for it."""
+
+    return progress.get_word_list(user["id"])
+
+
 @router.get("/rounds")
 async def get_rounds(
     limit: int = Query(default=10, ge=1, le=100),

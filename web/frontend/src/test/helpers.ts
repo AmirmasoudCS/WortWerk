@@ -5,6 +5,7 @@ import type {
   RoundHistoryData,
   Summary,
   User,
+  WordListItem,
 } from "../api";
 
 /** Make window.matchMedia report the given colour-scheme preference. */
@@ -81,6 +82,20 @@ export function makeRounds(
     rounds_played: 0,
     recent: [],
     best: [],
+    ...overrides,
+  };
+}
+
+export function makeWord(overrides: Partial<WordListItem> = {}): WordListItem {
+  return {
+    word_id: 1,
+    german: "Hund",
+    article: "der",
+    level: "A1",
+    status: "new",
+    attempts: 0,
+    correct: 0,
+    due_in_days: null,
     ...overrides,
   };
 }

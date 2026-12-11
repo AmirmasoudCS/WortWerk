@@ -4,7 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App";
 import * as api from "./api";
-import { makeActivity, makeRounds, makeSummary, makeUser } from "./test/helpers";
+import {
+  makeActivity,
+  makeRounds,
+  makeSummary,
+  makeUser,
+  makeWord,
+} from "./test/helpers";
 
 vi.mock("./api", async () => {
   const actual = await vi.importActual<typeof import("./api")>("./api");
@@ -23,6 +29,7 @@ vi.mock("./api", async () => {
     getActivity: vi.fn(),
     getWeakWords: vi.fn(),
     getRoundHistory: vi.fn(),
+    getWordList: vi.fn(),
   };
 });
 
@@ -98,6 +105,26 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: "Practice" }));
 
     expect(screen.queryByRole("heading", { name: "Anna K." })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Ready?" })).toBeInTheDocument();
+  });
+
+  it("opens the word list from the tab bar", async () => {
+    loggedIn();
+    vi.mocked(api.getWordList).mockResolvedValue([
+      makeWord({ word_id: 1, german: "Tisch" }),
+    ]);
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByRole("heading", { name: "Ready?" });
+    await user.click(screen.getByRole("button", { name: "Words" }));
+
+    expect(await screen.findByRole("heading", { name: "Words" })).toBeInTheDocument();
+    expect(await screen.findByText("Tisch")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Practice" }));
+
+    expect(screen.queryByRole("heading", { name: "Words" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Ready?" })).toBeInTheDocument();
   });
 
