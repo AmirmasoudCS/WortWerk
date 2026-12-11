@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from src.database.database import Database
+from src.progress.forecast import build_forecast
 from src.progress.srs import build_schedule, utc_now
 from src.progress.word_list import build_word_list
 from src.vocabulary.repository import InvalidArticleError
@@ -342,6 +343,23 @@ class ProgressRepository:
             words,
             self.get_word_stats(user_id),
             self.get_schedule(user_id),
+            now or utc_now(),
+        )
+
+    def get_forecast(
+        self,
+        user_id: int,
+        now: datetime | None = None,
+    ) -> dict:
+        """Return how many reviews are due now and in the next days."""
+
+        total_words = self.db.fetch_one(
+            "SELECT COUNT(*) AS total FROM vocabulary"
+        )["total"]
+
+        return build_forecast(
+            self.get_schedule(user_id).values(),
+            total_words,
             now or utc_now(),
         )
 
