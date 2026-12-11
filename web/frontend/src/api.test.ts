@@ -6,6 +6,7 @@ import {
   clearToken,
   deleteAccount,
   getMe,
+  getWordList,
   getOverview,
   getQuestions,
   hasToken,
@@ -263,5 +264,41 @@ describe("account requests", () => {
 
     await expect(deleteAccount("falsch1234")).rejects.toMatchObject({ status: 403 });
     expect(hasToken()).toBe(true);
+  });
+});
+
+describe("word list request", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(TOKEN_KEY, "abc");
+  });
+
+  it("loads the word list with the session token", async () => {
+    const words = [
+      {
+        word_id: 1,
+        german: "Hund",
+        article: "der",
+        level: "A1",
+        status: "new",
+        attempts: 0,
+        correct: 0,
+        due_in_days: null,
+      },
+    ];
+    const fetchMock = mockFetch(jsonResponse(words));
+
+    await expect(getWordList()).resolves.toEqual(words);
+
+    const { url, headers } = lastRequest(fetchMock);
+
+    expect(url).toBe("/api/stats/words");
+    expect(headers.get("Authorization")).toBe("Bearer abc");
+  });
+
+  it("reports an expired session", async () => {
+    mockFetch(jsonResponse({ detail: "Please log in again." }, 401));
+
+    await expect(getWordList()).rejects.toMatchObject({ status: 401 });
   });
 });
