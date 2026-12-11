@@ -259,6 +259,29 @@ export function getWordList(): Promise<WordListItem[]> {
   return request<WordListItem[]>("/stats/words");
 }
 
+export type RuleStrength = "always" | "nearly always" | "mostly";
+
+export type RuleWord = {
+  german: string;
+  article: Article;
+};
+
+export type ArticleRule = {
+  kind: "ending" | "category";
+  title: string;
+  article: Article;
+  strength: RuleStrength;
+  description: string;
+  example: string;
+  note: string | null;
+  follows: RuleWord[];
+  exceptions: RuleWord[];
+};
+
+export function getArticleRules(): Promise<ArticleRule[]> {
+  return request<ArticleRule[]>("/hints/rules");
+}
+
 export type ReviewOverview = {
   due: number;
   new: number;
