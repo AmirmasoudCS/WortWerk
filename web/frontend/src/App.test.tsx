@@ -6,7 +6,9 @@ import App from "./App";
 import * as api from "./api";
 import {
   makeActivity,
+  makeForecast,
   makeRounds,
+  makeRule,
   makeSummary,
   makeUser,
   makeWord,
@@ -30,6 +32,8 @@ vi.mock("./api", async () => {
     getWeakWords: vi.fn(),
     getRoundHistory: vi.fn(),
     getWordList: vi.fn(),
+    getArticleRules: vi.fn(),
+    getForecast: vi.fn(),
   };
 });
 
@@ -57,6 +61,7 @@ describe("App", () => {
       { word_id: 3, german: "Katze", article: "die", attempts: 4, correct: 1 },
     ]);
     vi.mocked(api.getRoundHistory).mockResolvedValue(makeRounds());
+    vi.mocked(api.getForecast).mockResolvedValue(makeForecast());
   });
 
   it("shows the login screen when nobody is logged in", () => {
@@ -126,6 +131,23 @@ describe("App", () => {
 
     expect(screen.queryByRole("heading", { name: "Words" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Ready?" })).toBeInTheDocument();
+  });
+
+  it("opens the ending rules from the tab bar", async () => {
+    loggedIn();
+    vi.mocked(api.getArticleRules).mockResolvedValue([makeRule({ title: "-heit" })]);
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByRole("heading", { name: "Ready?" });
+    await user.click(screen.getByRole("button", { name: "Rules" }));
+
+    expect(await screen.findByRole("heading", { name: "Ending rules" })).toBeInTheDocument();
+    expect(await screen.findByRole("article", { name: "-heit" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Practice" }));
+
+    expect(screen.queryByRole("heading", { name: "Ending rules" })).toBeNull();
   });
 
   it("starts a weak-word round from the profile", async () => {
