@@ -95,9 +95,14 @@ export function countByStatus(words: WordListItem[]): Record<WordStatus, number>
   return counts;
 }
 
-/** Alphabetical, the German way (umlauts sort next to their letter). */
+/** Compares two German words alphabetically (umlauts sort next to their letter). */
+export function compareGerman(a: string, b: string): number {
+  return COLLATOR.compare(a, b);
+}
+
+/** Alphabetical, the German way. */
 export function sortWords(words: WordListItem[]): WordListItem[] {
-  return [...words].sort((a, b) => COLLATOR.compare(a.german, b.german));
+  return [...words].sort((a, b) => compareGerman(a.german, b.german));
 }
 
 export function formatDue(days: number): string {
