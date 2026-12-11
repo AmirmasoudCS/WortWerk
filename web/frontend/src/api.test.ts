@@ -5,6 +5,7 @@ import {
   changePassword,
   clearToken,
   deleteAccount,
+  getArticleRules,
   getMe,
   getWordList,
   getOverview,
@@ -300,5 +301,42 @@ describe("word list request", () => {
     mockFetch(jsonResponse({ detail: "Please log in again." }, 401));
 
     await expect(getWordList()).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe("ending rules request", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(TOKEN_KEY, "abc");
+  });
+
+  it("loads the rules with the session token", async () => {
+    const rules = [
+      {
+        kind: "ending",
+        title: "-heit",
+        article: "die",
+        strength: "always",
+        description: "Words ending in -heit are always die.",
+        example: "die Gesundheit",
+        note: null,
+        follows: [{ german: "Freiheit", article: "die" }],
+        exceptions: [],
+      },
+    ];
+    const fetchMock = mockFetch(jsonResponse(rules));
+
+    await expect(getArticleRules()).resolves.toEqual(rules);
+
+    const { url, headers } = lastRequest(fetchMock);
+
+    expect(url).toBe("/api/hints/rules");
+    expect(headers.get("Authorization")).toBe("Bearer abc");
+  });
+
+  it("reports an expired session", async () => {
+    mockFetch(jsonResponse({ detail: "Please log in again." }, 401));
+
+    await expect(getArticleRules()).rejects.toMatchObject({ status: 401 });
   });
 });
