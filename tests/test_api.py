@@ -131,6 +131,8 @@ def test_protected_routes_need_a_token(client):
         "/api/stats/weak-words",
         "/api/stats/rounds",
         "/api/stats/words",
+        "/api/stats/forecast",
+        "/api/hints/rules",
     ):
         assert client.get(path).status_code == 401, path
 
@@ -430,6 +432,112 @@ def test_word_list_is_separate_for_each_user(client, api_words):
     assert get_word_list(client, anna)["Hund"]["status"] == "weak"
     assert get_word_list(client, ben)["Hund"]["status"] == "new"
     assert get_word_list(client, ben)["Hund"]["attempts"] == 0
+
+
+# ---------- review forecast ----------
+
+
+def get_forecast(client, headers):
+    response = client.get("/api/stats/forecast", headers=headers)
+
+    assert response.status_code == 200
+
+    return response.json()
+
+
+def test_forecast_is_empty_before_the_first_answer(client, api_words):
+    headers = login_headers(client)
+
+    assert get_forecast(client, headers) == {
+        "due_now": 0,
+        "days": [0, 0, 0, 0, 0, 0, 0],
+        "later": 0,
+        "new_words": len(api_words),
+    }
+
+
+def test_forecast_follows_the_answers_of_the_user(client, api_words):
+    headers = login_headers(client)
+
+    answer(client, headers, api_words["Hund"], "die")
+    answer(client, headers, api_words["Katze"], "die")
+
+    forecast = get_forecast(client, headers)
+
+    assert forecast["due_now"] == 1
+    assert forecast["days"][0] == 1
+    assert sum(forecast["days"]) == 1
+    assert forecast["later"] == 0
+    assert forecast["new_words"] == len(api_words) - 2
+
+
+def test_forecast_is_separate_for_each_user(client, api_words):
+    anna = login_headers(client, "anna")
+    ben = login_headers(client, "ben_k")
+
+    answer(client, anna, api_words["Hund"], "die")
+
+    assert get_forecast(client, anna)["due_now"] == 1
+    assert get_forecast(client, ben)["due_now"] == 0
+    assert get_forecast(client, ben)["new_words"] == len(api_words)
+
+
+# ---------- hint rules ----------
+
+
+def get_rules(client, headers):
+    """Return the ending rules as a dict by title."""
+
+    response = client.get("/api/hints/rules", headers=headers)
+
+    assert response.status_code == 200
+
+    return {rule["title"]: rule for rule in response.json()}
+
+
+def test_rules_list_the_endings_and_categories(client):
+    headers = login_headers(client)
+
+    rules = get_rules(client, headers)
+
+    assert rules["-heit"]["kind"] == "ending"
+    assert rules["-heit"]["article"] == "die"
+    assert rules["-heit"]["strength"] == "always"
+    assert rules["-heit"]["description"] == "Words ending in -heit are always die."
+    assert rules["-heit"]["example"] == "die Gesundheit"
+    assert rules["Months"]["kind"] == "category"
+    assert rules["Months"]["article"] == "der"
+
+
+def test_rules_show_the_vocabulary_words_that_follow_them(client, api_words):
+    headers = login_headers(client)
+
+    rules = get_rules(client, headers)
+
+    assert rules["-heit"]["follows"] == [{"german": "Freiheit", "article": "die"}]
+    assert rules["-chen"]["follows"] == [{"german": "Mädchen", "article": "das"}]
+    assert [word["german"] for word in rules["-e"]["follows"]] == ["Katze", "Lampe"]
+    assert rules["-e"]["exceptions"] == []
+    assert rules["-ung"]["follows"] == []
+
+
+def test_rules_never_list_words_without_a_rule(client, api_words):
+    headers = login_headers(client)
+
+    listed = {
+        word["german"]
+        for rule in get_rules(client, headers).values()
+        for word in rule["follows"] + rule["exceptions"]
+    }
+
+    assert listed == {"Katze", "Lampe", "Freiheit", "Mädchen"}
+
+
+def test_rules_are_the_same_for_every_user(client, api_words):
+    anna = login_headers(client, "anna")
+    ben = login_headers(client, "ben_k")
+
+    assert get_rules(client, anna) == get_rules(client, ben)
 
 
 # ---------- questions ----------
