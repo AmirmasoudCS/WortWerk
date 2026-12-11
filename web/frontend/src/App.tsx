@@ -9,6 +9,7 @@ import type { Preferences } from "./preferences";
 import AuthScreen from "./screens/AuthScreen";
 import ProfileScreen from "./screens/ProfileScreen";
 import QuizScreen from "./screens/QuizScreen";
+import WordsScreen from "./screens/WordsScreen";
 import { loadSettings, saveSettings } from "./settings";
 import type { RoundSettings } from "./settings";
 
@@ -117,6 +118,8 @@ export default function App() {
             onUnauthorized={handleLogout}
           />
         </div>
+
+        {tab === "words" && <WordsScreen onUnauthorized={handleLogout} />}
 
         {tab === "profile" && (
           <ProfileScreen
