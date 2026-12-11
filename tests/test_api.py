@@ -131,6 +131,7 @@ def test_protected_routes_need_a_token(client):
         "/api/stats/weak-words",
         "/api/stats/rounds",
         "/api/stats/words",
+        "/api/hints/rules",
     ):
         assert client.get(path).status_code == 401, path
 
@@ -430,6 +431,64 @@ def test_word_list_is_separate_for_each_user(client, api_words):
     assert get_word_list(client, anna)["Hund"]["status"] == "weak"
     assert get_word_list(client, ben)["Hund"]["status"] == "new"
     assert get_word_list(client, ben)["Hund"]["attempts"] == 0
+
+
+# ---------- hint rules ----------
+
+
+def get_rules(client, headers):
+    """Return the ending rules as a dict by title."""
+
+    response = client.get("/api/hints/rules", headers=headers)
+
+    assert response.status_code == 200
+
+    return {rule["title"]: rule for rule in response.json()}
+
+
+def test_rules_list_the_endings_and_categories(client):
+    headers = login_headers(client)
+
+    rules = get_rules(client, headers)
+
+    assert rules["-heit"]["kind"] == "ending"
+    assert rules["-heit"]["article"] == "die"
+    assert rules["-heit"]["strength"] == "always"
+    assert rules["-heit"]["description"] == "Words ending in -heit are always die."
+    assert rules["-heit"]["example"] == "die Gesundheit"
+    assert rules["Months"]["kind"] == "category"
+    assert rules["Months"]["article"] == "der"
+
+
+def test_rules_show_the_vocabulary_words_that_follow_them(client, api_words):
+    headers = login_headers(client)
+
+    rules = get_rules(client, headers)
+
+    assert rules["-heit"]["follows"] == [{"german": "Freiheit", "article": "die"}]
+    assert rules["-chen"]["follows"] == [{"german": "Mädchen", "article": "das"}]
+    assert [word["german"] for word in rules["-e"]["follows"]] == ["Katze", "Lampe"]
+    assert rules["-e"]["exceptions"] == []
+    assert rules["-ung"]["follows"] == []
+
+
+def test_rules_never_list_words_without_a_rule(client, api_words):
+    headers = login_headers(client)
+
+    listed = {
+        word["german"]
+        for rule in get_rules(client, headers).values()
+        for word in rule["follows"] + rule["exceptions"]
+    }
+
+    assert listed == {"Katze", "Lampe", "Freiheit", "Mädchen"}
+
+
+def test_rules_are_the_same_for_every_user(client, api_words):
+    anna = login_headers(client, "anna")
+    ben = login_headers(client, "ben_k")
+
+    assert get_rules(client, anna) == get_rules(client, ben)
 
 
 # ---------- questions ----------
