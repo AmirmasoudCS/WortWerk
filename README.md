@@ -61,7 +61,7 @@ A mobile-first web app for one thing: getting the article right. It is installab
 - **💡 Article hints** - after a wrong answer you get a short tip based on the word's ending, such as "Words ending in -heit are always die". Exceptions are flagged instead of teaching the wrong rule.
 - **📖 Ending rules** - a Rules tab that lists the endings and groups behind the hints (-heit, -ung, -chen, days and months and so on), sorted by how reliable they are, with the words from your own vocabulary that follow each rule and the exceptions.
 - **📚 Word list** - a Words tab with every word, its article, level and your status for it (new, learning, weak or mastered), when it is due again, and your results. Search by typing (umlauts also work as `ae`, `oe`, `ue`, `ss`) and filter by status, article and level.
-- **📈 Profile and stats** - accuracy, average answer time, accuracy and speed per article and per CEFR level, a 14-day activity chart (answers or speed), mastered words, and words to review.
+- **📈 Profile and stats** - accuracy, average answer time, accuracy and speed per article and per CEFR level, a review forecast (how many words are due now and in each of the next 7 days), a 14-day activity chart (answers or speed), mastered words, and words to review.
 - **🏆 Round history** - your best score and time per round size, and your latest rounds.
 - **🎨 Themes** - light, dark or follow the device, plus seven accent colors (blue, purple, pink, yellow, green, orange, teal). The article colors (`der` blue, `die` red, `das` green) never change.
 - **📳 Vibration on wrong answers** - on devices that allow it (Android; iPhone and iPad browsers do not).
