@@ -21,10 +21,10 @@ describe("MixupsCard", () => {
 
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveAccessibleName(
-      "Words that are die, answered as der: 4 times, 20%",
+      "Correct answer die, your answer der: 4 times, 20%",
     );
     expect(items[1]).toHaveAccessibleName(
-      "Words that are das, answered as die: 2 times, 10%",
+      "Correct answer das, your answer die: 2 times, 10%",
     );
   });
 
@@ -34,9 +34,22 @@ describe("MixupsCard", () => {
     const [first, second] = screen.getAllByRole("listitem");
 
     expect(within(first).getByText("4 times")).toBeInTheDocument();
-    expect(within(first).getByText("20% of the answers for die words")).toBeInTheDocument();
+    expect(
+      within(first).getByText("20% of your answers to die words were der."),
+    ).toBeInTheDocument();
     expect(within(first).getByText("Katze, Lampe")).toHaveAttribute("lang", "de");
     expect(within(second).getByText("Buch")).toBeInTheDocument();
+  });
+
+  it("labels the correct article and the article that was picked", () => {
+    render(<MixupsCard mixups={makeMixups()} />);
+
+    const [first] = screen.getAllByRole("listitem");
+
+    expect(within(first).getByText("Correct")).toBeInTheDocument();
+    expect(within(first).getByText("Your answer")).toBeInTheDocument();
+    expect(within(first).getByText("Correct").nextElementSibling).toHaveTextContent("die");
+    expect(within(first).getByText("Your answer").nextElementSibling).toHaveTextContent("der");
   });
 
   it("uses the singular for one time", () => {
