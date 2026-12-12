@@ -7,6 +7,7 @@ import * as api from "./api";
 import {
   makeActivity,
   makeForecast,
+  makeMixups,
   makeRounds,
   makeRule,
   makeSummary,
@@ -34,6 +35,7 @@ vi.mock("./api", async () => {
     getWordList: vi.fn(),
     getArticleRules: vi.fn(),
     getForecast: vi.fn(),
+    getMixups: vi.fn(),
   };
 });
 
@@ -62,6 +64,7 @@ describe("App", () => {
     ]);
     vi.mocked(api.getRoundHistory).mockResolvedValue(makeRounds());
     vi.mocked(api.getForecast).mockResolvedValue(makeForecast());
+    vi.mocked(api.getMixups).mockResolvedValue(makeMixups());
   });
 
   it("shows the login screen when nobody is logged in", () => {
