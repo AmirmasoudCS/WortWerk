@@ -39,6 +39,16 @@ async def get_weak_words(
     return progress.get_weak_words(user["id"], limit)
 
 
+@router.get("/mixups")
+async def get_mixups(
+    user=Depends(get_current_user),
+    progress: ProgressRepository = Depends(get_progress_repository),
+) -> dict:
+    """Return which article the logged-in user mixes up with which."""
+
+    return progress.get_mixups(user["id"])
+
+
 @router.get("/forecast")
 async def get_forecast(
     user=Depends(get_current_user),
