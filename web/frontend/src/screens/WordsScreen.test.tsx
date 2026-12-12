@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as api from "../api";
-import { makeWord } from "../test/helpers";
+import { makeWord, makeWordHistory } from "../test/helpers";
 import WordsScreen from "./WordsScreen";
 
 vi.mock("../api", async () => {
@@ -12,10 +12,12 @@ vi.mock("../api", async () => {
   return {
     ...actual,
     getWordList: vi.fn(),
+    getWordHistory: vi.fn(),
   };
 });
 
 const getWordList = vi.mocked(api.getWordList);
+const getWordHistory = vi.mocked(api.getWordHistory);
 
 const WORDS = [
   makeWord({ word_id: 1, german: "Tisch", article: "der", level: "A1" }),
@@ -72,6 +74,7 @@ describe("WordsScreen", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     getWordList.mockResolvedValue(WORDS);
+    getWordHistory.mockResolvedValue(makeWordHistory({ word_id: 4, german: "Hund" }));
   });
 
   it("shows a loading message first", () => {
@@ -258,6 +261,57 @@ describe("WordsScreen", () => {
 
     expect(await screen.findByText("There are no words yet.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Search words")).toBeNull();
+  });
+
+  it("opens the history of a word when it is tapped", async () => {
+    const { user } = renderWords();
+
+    const [, hund] = await loaded();
+
+    await user.click(within(hund).getByRole("button"));
+
+    const dialog = await screen.findByRole("dialog", { name: "Hund" });
+
+    expect(getWordHistory).toHaveBeenCalledWith(4);
+    expect(await within(dialog).findByRole("list", { name: "Answers" })).toBeInTheDocument();
+  });
+
+  it("closes the history and gives the focus back to the word", async () => {
+    const { user } = renderWords();
+
+    const [, hund] = await loaded();
+    const row = within(hund).getByRole("button");
+
+    await user.click(row);
+    await screen.findByRole("dialog", { name: "Hund" });
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(row).toHaveFocus();
+  });
+
+  it("closes the history with the close button", async () => {
+    const { user } = renderWords();
+
+    const [freiheit] = await loaded();
+
+    getWordHistory.mockResolvedValue(makeWordHistory({ word_id: 3, german: "Freiheit" }));
+    await user.click(within(freiheit).getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "Close" }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(getWordHistory).toHaveBeenCalledWith(3);
+  });
+
+  it("logs out when the history says the session has expired", async () => {
+    getWordHistory.mockRejectedValue(new api.ApiError(401, "Please log in again."));
+    const { user, onUnauthorized } = renderWords();
+
+    const [, hund] = await loaded();
+
+    await user.click(within(hund).getByRole("button"));
+
+    await vi.waitFor(() => expect(onUnauthorized).toHaveBeenCalledTimes(1));
   });
 
   it("shows an error and can try again", async () => {
