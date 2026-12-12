@@ -8,6 +8,7 @@ import { DEFAULT_PREFERENCES } from "../preferences";
 import {
   makeActivity,
   makeForecast,
+  makeMixups,
   makeRounds,
   makeSummary,
   makeUser,
@@ -25,6 +26,7 @@ vi.mock("../api", async () => {
     getWeakWords: vi.fn(),
     getRoundHistory: vi.fn(),
     getForecast: vi.fn(),
+    getMixups: vi.fn(),
   };
 });
 
@@ -33,6 +35,7 @@ const getActivity = vi.mocked(api.getActivity);
 const getWeakWords = vi.mocked(api.getWeakWords);
 const getRoundHistory = vi.mocked(api.getRoundHistory);
 const getForecast = vi.mocked(api.getForecast);
+const getMixups = vi.mocked(api.getMixups);
 
 const ROUND = {
   mode: "regular" as const,
@@ -77,6 +80,7 @@ describe("ProfileScreen", () => {
     getWeakWords.mockResolvedValue([]);
     getRoundHistory.mockResolvedValue(makeRounds());
     getForecast.mockResolvedValue(makeForecast());
+    getMixups.mockResolvedValue(makeMixups());
   });
 
   it("shows who is logged in", async () => {
@@ -297,6 +301,13 @@ describe("ProfileScreen", () => {
     expect(screen.getByText("Due now").previousElementSibling).toHaveTextContent("7");
   });
 
+  it("shows which articles get mixed up", async () => {
+    renderProfile();
+
+    expect(await screen.findByRole("heading", { name: "Mix-ups" })).toBeInTheDocument();
+    expect(screen.getByText("You most often pick der for die words.")).toBeInTheDocument();
+  });
+
   it("does not show a forecast before the first answer", async () => {
     getSummary.mockResolvedValue(makeSummary({ attempts: 0 }));
     renderProfile();
@@ -304,6 +315,7 @@ describe("ProfileScreen", () => {
     await screen.findByText(/Practise a round/);
 
     expect(screen.queryByRole("heading", { name: "Review forecast" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Mix-ups" })).toBeNull();
   });
 
   it("has an account section for the password and deleting the account", async () => {
