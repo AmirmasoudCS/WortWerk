@@ -259,6 +259,33 @@ export function getWordList(): Promise<WordListItem[]> {
   return request<WordListItem[]>("/stats/words");
 }
 
+export type WordAnswer = {
+  chosen_article: Article;
+  is_correct: boolean;
+  response_ms: number | null;
+  answered_at: string;
+};
+
+export type WordHistory = {
+  word_id: number;
+  german: string;
+  article: Article;
+  level: string | null;
+  status: WordStatus;
+  attempts: number;
+  correct: number;
+  avg_response_ms: number | null;
+  box: number | null;
+  max_box: number;
+  due_in_days: number | null;
+  due_at: string | null;
+  answers: WordAnswer[];
+};
+
+export function getWordHistory(wordId: number): Promise<WordHistory> {
+  return request<WordHistory>(`/stats/words/${wordId}/history`);
+}
+
 export type MixupPair = {
   correct: Article;
   chosen: Article;
