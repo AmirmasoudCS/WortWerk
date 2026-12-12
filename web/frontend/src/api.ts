@@ -259,6 +259,25 @@ export function getWordList(): Promise<WordListItem[]> {
   return request<WordListItem[]>("/stats/words");
 }
 
+export type MixupPair = {
+  correct: Article;
+  chosen: Article;
+  count: number;
+  attempts: number;
+  rate: number;
+  examples: string[];
+};
+
+export type Mixups = {
+  total_answers: number;
+  total_wrong: number;
+  pairs: MixupPair[];
+};
+
+export function getMixups(): Promise<Mixups> {
+  return request<Mixups>("/stats/mixups");
+}
+
 export type Forecast = {
   due_now: number;
   days: number[];
