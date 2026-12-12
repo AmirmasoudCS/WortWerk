@@ -9,9 +9,9 @@ export function formatRate(rate: number): string {
   return rate < 1 ? "<1%" : `${Math.round(rate)}%`;
 }
 
-/** Text for screen readers, e.g. "Words that are die, answered as der: 4 times, 20%". */
+/** Text for screen readers, e.g. "Correct answer die, your answer der: 4 times, 20%". */
 export function describeMixup(pair: MixupPair): string {
-  return `Words that are ${pair.correct}, answered as ${pair.chosen}: ${describeTimes(pair.count)}, ${formatRate(pair.rate)}`;
+  return `Correct answer ${pair.correct}, your answer ${pair.chosen}: ${describeTimes(pair.count)}, ${formatRate(pair.rate)}`;
 }
 
 /** Bar width in percent. The highest rate gets a full bar; no bar is invisible. */
