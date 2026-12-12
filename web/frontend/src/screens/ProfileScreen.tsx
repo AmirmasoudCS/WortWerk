@@ -5,6 +5,7 @@ import {
   ARTICLES,
   getActivity,
   getForecast,
+  getMixups,
   getRoundHistory,
   getSummary,
   getWeakWords,
@@ -13,6 +14,7 @@ import type {
   ActivityDay,
   AnswerCounts,
   Forecast,
+  Mixups,
   RoundHistoryData,
   Summary,
   User,
@@ -21,6 +23,7 @@ import type {
 import AccountSettings from "../components/AccountSettings";
 import AppearanceSettings from "../components/AppearanceSettings";
 import ForecastCard from "../components/ForecastCard";
+import MixupsCard from "../components/MixupsCard";
 import RoundHistory from "../components/RoundHistory";
 import { formatSeconds } from "../format";
 import type { Preferences } from "../preferences";
@@ -46,6 +49,7 @@ type ProfileData = {
   weakWords: WeakWord[];
   rounds: RoundHistoryData;
   forecast: Forecast;
+  mixups: Mixups;
 };
 
 type Props = {
@@ -119,15 +123,16 @@ export default function ProfileScreen({
     setError("");
 
     try {
-      const [summary, activity, weakWords, rounds, forecast] = await Promise.all([
+      const [summary, activity, weakWords, rounds, forecast, mixups] = await Promise.all([
         getSummary(),
         getActivity(ACTIVITY_DAYS),
         getWeakWords(WEAK_WORD_LIMIT),
         getRoundHistory(ROUND_HISTORY_LIMIT),
         getForecast(),
+        getMixups(),
       ]);
 
-      setData({ summary, activity, weakWords, rounds, forecast });
+      setData({ summary, activity, weakWords, rounds, forecast, mixups });
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) {
         onLogout();
@@ -263,6 +268,8 @@ export default function ProfileScreen({
               })}
             </div>
           </section>
+
+          <MixupsCard mixups={data.mixups} />
 
           <section className={CARD_CLASSES}>
             <h2 className={SECTION_TITLE_CLASSES}>Accuracy by level</h2>
