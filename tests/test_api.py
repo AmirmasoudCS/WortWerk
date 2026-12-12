@@ -132,6 +132,7 @@ def test_protected_routes_need_a_token(client):
         "/api/stats/rounds",
         "/api/stats/words",
         "/api/stats/forecast",
+        "/api/stats/mixups",
         "/api/hints/rules",
     ):
         assert client.get(path).status_code == 401, path
@@ -432,6 +433,74 @@ def test_word_list_is_separate_for_each_user(client, api_words):
     assert get_word_list(client, anna)["Hund"]["status"] == "weak"
     assert get_word_list(client, ben)["Hund"]["status"] == "new"
     assert get_word_list(client, ben)["Hund"]["attempts"] == 0
+
+
+# ---------- mix-ups ----------
+
+
+def get_mixups(client, headers):
+    response = client.get("/api/stats/mixups", headers=headers)
+
+    assert response.status_code == 200
+
+    return response.json()
+
+
+def test_mixups_are_empty_before_the_first_answer(client, api_words):
+    headers = login_headers(client)
+
+    assert get_mixups(client, headers) == {
+        "total_answers": 0,
+        "total_wrong": 0,
+        "pairs": [],
+    }
+
+
+def test_mixups_show_which_article_was_picked_for_which(client, api_words):
+    headers = login_headers(client)
+
+    answer(client, headers, api_words["Katze"], "der")
+    answer(client, headers, api_words["Katze"], "die")
+    answer(client, headers, api_words["Lampe"], "der")
+    answer(client, headers, api_words["Hund"], "der")
+
+    mixups = get_mixups(client, headers)
+
+    assert mixups["total_answers"] == 4
+    assert mixups["total_wrong"] == 2
+    assert mixups["pairs"] == [
+        {
+            "correct": "die",
+            "chosen": "der",
+            "count": 2,
+            "attempts": 3,
+            "rate": 66.7,
+            "examples": ["Katze", "Lampe"],
+        }
+    ]
+
+
+def test_correct_answers_are_not_mixups(client, api_words):
+    headers = login_headers(client)
+
+    answer(client, headers, api_words["Hund"], "der")
+    answer(client, headers, api_words["Katze"], "die")
+
+    assert get_mixups(client, headers)["pairs"] == []
+
+
+def test_mixups_are_separate_for_each_user(client, api_words):
+    anna = login_headers(client, "anna")
+    ben = login_headers(client, "ben_k")
+
+    answer(client, anna, api_words["Katze"], "der")
+
+    assert get_mixups(client, anna)["total_wrong"] == 1
+    assert get_mixups(client, ben) == {
+        "total_answers": 0,
+        "total_wrong": 0,
+        "pairs": [],
+    }
 
 
 # ---------- review forecast ----------

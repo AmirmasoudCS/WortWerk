@@ -7,6 +7,7 @@ import {
   deleteAccount,
   getArticleRules,
   getForecast,
+  getMixups,
   getMe,
   getWordList,
   getOverview,
@@ -364,5 +365,43 @@ describe("forecast request", () => {
     mockFetch(jsonResponse({ detail: "Please log in again." }, 401));
 
     await expect(getForecast()).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe("mix-ups request", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(TOKEN_KEY, "abc");
+  });
+
+  it("loads the mix-ups with the session token", async () => {
+    const mixups = {
+      total_answers: 4,
+      total_wrong: 2,
+      pairs: [
+        {
+          correct: "die",
+          chosen: "der",
+          count: 2,
+          attempts: 3,
+          rate: 66.7,
+          examples: ["Katze", "Lampe"],
+        },
+      ],
+    };
+    const fetchMock = mockFetch(jsonResponse(mixups));
+
+    await expect(getMixups()).resolves.toEqual(mixups);
+
+    const { url, headers } = lastRequest(fetchMock);
+
+    expect(url).toBe("/api/stats/mixups");
+    expect(headers.get("Authorization")).toBe("Bearer abc");
+  });
+
+  it("reports an expired session", async () => {
+    mockFetch(jsonResponse({ detail: "Please log in again." }, 401));
+
+    await expect(getMixups()).rejects.toMatchObject({ status: 401 });
   });
 });

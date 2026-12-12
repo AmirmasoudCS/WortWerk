@@ -8,6 +8,7 @@ import type {
   WordListItem,
   ArticleRule,
   Forecast,
+  Mixups,
 } from "../api";
 
 /** Make window.matchMedia report the given colour-scheme preference. */
@@ -123,6 +124,32 @@ export function makeForecast(overrides: Partial<Forecast> = {}): Forecast {
     days: [2, 1, 0, 4, 0, 0, 1],
     later: 12,
     new_words: 5,
+    ...overrides,
+  };
+}
+
+export function makeMixups(overrides: Partial<Mixups> = {}): Mixups {
+  return {
+    total_answers: 60,
+    total_wrong: 6,
+    pairs: [
+      {
+        correct: "die",
+        chosen: "der",
+        count: 4,
+        attempts: 20,
+        rate: 20,
+        examples: ["Katze", "Lampe"],
+      },
+      {
+        correct: "das",
+        chosen: "die",
+        count: 2,
+        attempts: 20,
+        rate: 10,
+        examples: ["Buch"],
+      },
+    ],
     ...overrides,
   };
 }
