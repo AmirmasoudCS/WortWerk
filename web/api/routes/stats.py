@@ -69,6 +69,17 @@ async def get_words(
     return progress.get_word_list(user["id"])
 
 
+@router.get("/words/{word_id}/history")
+async def get_word_history(
+    word_id: int,
+    user=Depends(get_current_user),
+    progress: ProgressRepository = Depends(get_progress_repository),
+) -> dict:
+    """Return the logged-in user's answers to one word and its schedule."""
+
+    return progress.get_word_history(user["id"], word_id)
+
+
 @router.get("/rounds")
 async def get_rounds(
     limit: int = Query(default=10, ge=1, le=100),
