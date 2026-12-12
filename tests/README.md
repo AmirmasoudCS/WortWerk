@@ -4,7 +4,7 @@
 
 From the project root, with your virtual environment active:
 
-    pip install -r requirements.txt
+    pip install -r requirements-dev.txt
     pytest
 
 Useful variants:
@@ -28,6 +28,7 @@ Tests use temporary databases, so your real `data/german.db` is never touched.
 | `test_selection.py` | which words a round contains |
 | `test_mixups.py` | mix-up statistics: pairs, rates, examples, ordering, per user |
 | `test_forecast.py` | review forecast: rolling 24-hour steps, later and new words, per user |
+| `test_word_history.py` | word history: answers, averages, review stage, unknown word, per user |
 | `test_word_list.py` | word status (new, learning, weak, mastered), days until due, the word list per user |
 | `test_hints.py` | article hint rules and the rules overview (agrees with the hints) |
 | `test_api.py` | the HTTP API end to end |
@@ -69,7 +70,9 @@ The React app has its own tests, run with Vitest from `web/frontend`:
 | `src/mixups.test.ts` | mix-up card helpers: rates, bar widths, wording |
 | `src/components/MixupsCard.test.tsx` | mix-up card: pairs, examples, empty state |
 | `src/components/ForecastCard.test.tsx` | forecast card: numbers, bars, wording |
-| `src/screens/WordsScreen.test.tsx` | word list: loading, search, filters, status, errors |
+| `src/wordHistory.test.ts` | date formatting and the "latest answers" note |
+| `src/components/WordHistoryDialog.test.tsx` | history dialog: facts, answers, errors, closing, focus |
+| `src/screens/WordsScreen.test.tsx` | word list: loading, search, filters, status, opening the history, errors |
 | `src/screens/ProfileScreen.test.tsx` | statistics, forecast, round history, settings, appearance |
 | `src/App.test.tsx` | session restore, tabs (practice, words, profile), weak practice from the profile, logout, theme |
 
