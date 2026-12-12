@@ -33,7 +33,7 @@ describe("formatRate", () => {
 describe("describeMixup", () => {
   it("names the correct and the chosen article", () => {
     expect(describeMixup(PAIRS[0])).toBe(
-      "Words that are die, answered as der: 4 times, 20%",
+      "Correct answer die, your answer der: 4 times, 20%",
     );
   });
 });
