@@ -2,6 +2,7 @@ from datetime import datetime
 
 from src.database.database import Database
 from src.progress.forecast import build_forecast
+from src.progress.mixups import build_mixups
 from src.progress.srs import build_schedule, utc_now
 from src.progress.word_list import build_word_list
 from src.vocabulary.repository import InvalidArticleError
@@ -345,6 +346,25 @@ class ProgressRepository:
             self.get_schedule(user_id),
             now or utc_now(),
         )
+
+    def get_mixups(self, user_id: int) -> dict:
+        """Return which wrong articles the user chose for which words."""
+
+        rows = self.db.fetch_all(
+            """
+            SELECT
+                v.german,
+                v.article,
+                a.chosen_article,
+                a.is_correct
+            FROM article_attempts AS a
+            JOIN vocabulary AS v ON v.id = a.word_id
+            WHERE a.user_id = ?
+            """,
+            (user_id,),
+        )
+
+        return build_mixups(rows)
 
     def get_forecast(
         self,
