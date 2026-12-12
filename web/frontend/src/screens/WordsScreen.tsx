@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ApiError, ARTICLES, getWordList } from "../api";
 import type { WordListItem } from "../api";
+import WordHistoryDialog from "../components/WordHistoryDialog";
 import { ARTICLE_STYLES } from "../theme";
 import {
   NO_FILTERS,
@@ -49,6 +50,8 @@ export default function WordsScreen({ onUnauthorized }: Props) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState("");
   const [filters, setFilters] = useState<WordFilters>(NO_FILTERS);
+  const [selected, setSelected] = useState<WordListItem | null>(null);
+  const trigger = useRef<HTMLElement | null>(null);
 
   const load = useCallback(async () => {
     setPhase("loading");
@@ -89,6 +92,17 @@ export default function WordsScreen({ onUnauthorized }: Props) {
   );
 
   const statusTotal = WORD_STATUSES.reduce((sum, status) => sum + statusCounts[status], 0);
+
+  function handleOpen(word: WordListItem, element: HTMLElement) {
+    trigger.current = element;
+    setSelected(word);
+  }
+
+  // Give the focus back to the word that was tapped.
+  const handleClose = useCallback(() => {
+    setSelected(null);
+    trigger.current?.focus();
+  }, []);
 
   function updateFilters(changes: Partial<WordFilters>) {
     setFilters((current) => ({ ...current, ...changes }));
@@ -212,35 +226,50 @@ export default function WordsScreen({ onUnauthorized }: Props) {
           ) : (
             <ul className="mt-3 space-y-2">
               {visibleWords.map((word) => (
-                <li
-                  key={word.word_id}
-                  className="flex items-center gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 dark:border-stone-800 dark:bg-stone-900"
-                >
-                  <span
-                    className={`rounded-md px-2 py-0.5 text-sm font-bold ${ARTICLE_STYLES[word.article]}`}
+                <li key={word.word_id}>
+                  <button
+                    type="button"
+                    onClick={(event) => handleOpen(word, event.currentTarget)}
+                    aria-haspopup="dialog"
+                    className="flex w-full items-center gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 text-left active:bg-stone-50 dark:border-stone-800 dark:bg-stone-900 dark:active:bg-stone-800"
                   >
-                    {word.article}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p lang="de" className="truncate text-lg font-medium">
-                      {word.german}
-                    </p>
-                    <p className="text-xs text-stone-500 dark:text-stone-400">
-                      {describeWord(word)}
-                    </p>
-                  </div>
-                  <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300">
                     <span
-                      aria-hidden="true"
-                      className={`h-2 w-2 rounded-full ${STATUS_DOTS[word.status]}`}
-                    />
-                    {STATUS_LABELS[word.status]}
-                  </span>
+                      className={`rounded-md px-2 py-0.5 text-sm font-bold ${ARTICLE_STYLES[word.article]}`}
+                    >
+                      {word.article}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p lang="de" className="truncate text-lg font-medium">
+                        {word.german}
+                      </p>
+                      <p className="text-xs text-stone-500 dark:text-stone-400">
+                        {describeWord(word)}
+                      </p>
+                    </div>
+                    <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300">
+                      <span
+                        aria-hidden="true"
+                        className={`h-2 w-2 rounded-full ${STATUS_DOTS[word.status]}`}
+                      />
+                      {STATUS_LABELS[word.status]}
+                    </span>
+                    <span aria-hidden="true" className="text-stone-400">
+                      ›
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>
           )}
         </>
+      )}
+
+      {selected && (
+        <WordHistoryDialog
+          word={selected}
+          onClose={handleClose}
+          onUnauthorized={onUnauthorized}
+        />
       )}
     </main>
   );
