@@ -9,6 +9,7 @@ import type {
   ArticleRule,
   Forecast,
   Mixups,
+  WordHistory,
 } from "../api";
 
 /** Make window.matchMedia report the given colour-scheme preference. */
@@ -148,6 +149,44 @@ export function makeMixups(overrides: Partial<Mixups> = {}): Mixups {
         attempts: 20,
         rate: 10,
         examples: ["Buch"],
+      },
+    ],
+    ...overrides,
+  };
+}
+
+export function makeWordHistory(overrides: Partial<WordHistory> = {}): WordHistory {
+  return {
+    word_id: 1,
+    german: "Hund",
+    article: "der",
+    level: "A1",
+    status: "learning",
+    attempts: 3,
+    correct: 2,
+    avg_response_ms: 2500,
+    box: 3,
+    max_box: 6,
+    due_in_days: 7,
+    due_at: "2026-12-17T12:00:00Z",
+    answers: [
+      {
+        chosen_article: "der",
+        is_correct: true,
+        response_ms: 2100,
+        answered_at: "2026-12-10T12:00:00Z",
+      },
+      {
+        chosen_article: "die",
+        is_correct: false,
+        response_ms: 4000,
+        answered_at: "2026-12-09T12:00:00Z",
+      },
+      {
+        chosen_article: "der",
+        is_correct: true,
+        response_ms: null,
+        answered_at: "2026-12-08T12:00:00Z",
       },
     ],
     ...overrides,

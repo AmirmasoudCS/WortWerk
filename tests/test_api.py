@@ -133,6 +133,7 @@ def test_protected_routes_need_a_token(client):
         "/api/stats/words",
         "/api/stats/forecast",
         "/api/stats/mixups",
+        "/api/stats/words/1/history",
         "/api/hints/rules",
     ):
         assert client.get(path).status_code == 401, path
@@ -433,6 +434,75 @@ def test_word_list_is_separate_for_each_user(client, api_words):
     assert get_word_list(client, anna)["Hund"]["status"] == "weak"
     assert get_word_list(client, ben)["Hund"]["status"] == "new"
     assert get_word_list(client, ben)["Hund"]["attempts"] == 0
+
+
+# ---------- word history ----------
+
+
+def get_word_history(client, headers, word_id):
+    return client.get(f"/api/stats/words/{word_id}/history", headers=headers)
+
+
+def test_word_history_lists_the_answers_newest_first(client, api_words):
+    headers = login_headers(client)
+
+    answer(client, headers, api_words["Hund"], "die", response_ms=4000)
+    answer(client, headers, api_words["Hund"], "der", response_ms=2000)
+
+    response = get_word_history(client, headers, api_words["Hund"])
+
+    assert response.status_code == 200
+
+    history = response.json()
+
+    assert history["german"] == "Hund"
+    assert history["article"] == "der"
+    assert history["level"] == "A1"
+    assert history["status"] == "weak"
+    assert history["attempts"] == 2
+    assert history["correct"] == 1
+    assert history["avg_response_ms"] == 3000
+    assert history["box"] == 1
+    assert history["max_box"] == 6
+    assert history["due_in_days"] == 1
+    assert history["due_at"].endswith("Z")
+    assert [answer["chosen_article"] for answer in history["answers"]] == ["der", "die"]
+    assert [answer["is_correct"] for answer in history["answers"]] == [True, False]
+    assert history["answers"][0]["answered_at"].endswith("Z")
+
+
+def test_word_history_of_a_word_never_answered(client, api_words):
+    headers = login_headers(client)
+
+    history = get_word_history(client, headers, api_words["Hund"]).json()
+
+    assert history["status"] == "new"
+    assert history["attempts"] == 0
+    assert history["answers"] == []
+    assert history["box"] is None
+    assert history["due_at"] is None
+    assert history["due_in_days"] is None
+    assert history["avg_response_ms"] is None
+
+
+def test_word_history_of_an_unknown_word(client, api_words):
+    headers = login_headers(client)
+
+    assert get_word_history(client, headers, 9999).status_code == 404
+
+
+def test_word_history_is_separate_for_each_user(client, api_words):
+    anna = login_headers(client, "anna")
+    ben = login_headers(client, "ben_k")
+
+    answer(client, anna, api_words["Hund"], "die")
+
+    assert len(get_word_history(client, anna, api_words["Hund"]).json()["answers"]) == 1
+
+    ben_history = get_word_history(client, ben, api_words["Hund"]).json()
+
+    assert ben_history["answers"] == []
+    assert ben_history["status"] == "new"
 
 
 # ---------- mix-ups ----------

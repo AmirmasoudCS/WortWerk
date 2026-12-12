@@ -4,6 +4,7 @@ from src.database.database import Database
 from src.progress.forecast import build_forecast
 from src.progress.mixups import build_mixups
 from src.progress.srs import build_schedule, utc_now
+from src.progress.word_history import build_word_history
 from src.progress.word_list import build_word_list
 from src.vocabulary.repository import InvalidArticleError
 from config.constants import VALID_ARTICLES, VALID_LEVELS
@@ -345,6 +346,45 @@ class ProgressRepository:
             self.get_word_stats(user_id),
             self.get_schedule(user_id),
             now or utc_now(),
+        )
+
+    def get_word_history(
+        self,
+        user_id: int,
+        word_id: int,
+        now: datetime | None = None,
+    ) -> dict:
+        """Return the user's answers to one word and its review schedule."""
+
+        word = self.db.fetch_one(
+            """
+            SELECT id, german, article, level
+            FROM vocabulary
+            WHERE id = ?
+            """,
+            (word_id,),
+        )
+
+        if word is None:
+            raise WordNotFoundError(f"No word with ID {word_id}.")
+
+        attempts = self.db.fetch_all(
+            """
+            SELECT chosen_article, is_correct, response_ms, created_at
+            FROM article_attempts
+            WHERE user_id = ? AND word_id = ?
+            ORDER BY created_at DESC, id DESC
+            """,
+            (user_id, word_id),
+        )
+
+        return build_word_history(
+            word,
+            attempts,
+            self.get_word_stats(user_id).get(word_id),
+            self.get_schedule(user_id).get(word_id),
+            now or utc_now(),
+            MAX_COUNTED_RESPONSE_MS,
         )
 
     def get_mixups(self, user_id: int) -> dict:

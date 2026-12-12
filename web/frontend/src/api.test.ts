@@ -8,6 +8,7 @@ import {
   getArticleRules,
   getForecast,
   getMixups,
+  getWordHistory,
   getMe,
   getWordList,
   getOverview,
@@ -403,5 +404,33 @@ describe("mix-ups request", () => {
     mockFetch(jsonResponse({ detail: "Please log in again." }, 401));
 
     await expect(getMixups()).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe("word history request", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(TOKEN_KEY, "abc");
+  });
+
+  it("loads the history of one word with the session token", async () => {
+    const history = { word_id: 7, german: "Hund", answers: [] };
+    const fetchMock = mockFetch(jsonResponse(history));
+
+    await expect(getWordHistory(7)).resolves.toEqual(history);
+
+    const { url, headers } = lastRequest(fetchMock);
+
+    expect(url).toBe("/api/stats/words/7/history");
+    expect(headers.get("Authorization")).toBe("Bearer abc");
+  });
+
+  it("reports an unknown word", async () => {
+    mockFetch(jsonResponse({ detail: "No word with ID 9." }, 404));
+
+    await expect(getWordHistory(9)).rejects.toMatchObject({
+      status: 404,
+      message: "No word with ID 9.",
+    });
   });
 });
