@@ -1,6 +1,7 @@
 import pytest
 
 from src.database.database import Database
+from src.gamification.repository import GamificationRepository
 from src.progress.repository import ProgressRepository
 from src.users.rate_limit import LoginGuard
 from src.users.repository import UserRepository
@@ -39,6 +40,13 @@ def progress(db):
     """The progress repository."""
 
     return ProgressRepository(db)
+
+
+@pytest.fixture
+def gamification(db):
+    """A gamification repository on the temporary database."""
+
+    return GamificationRepository(db)
 
 
 @pytest.fixture
