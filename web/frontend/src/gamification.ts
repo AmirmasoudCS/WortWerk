@@ -22,7 +22,7 @@ export const SOURCE_TITLES: Record<PointSource, string> = {
   first_answers: "First answers",
   reviews: "Reviews",
   extra_practice: "Extra practice",
-  mastery: "Words mastered",
+  mastery: "Mastery bonuses",
   rounds: "Rounds",
 };
 
