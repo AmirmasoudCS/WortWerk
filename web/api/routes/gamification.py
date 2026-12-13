@@ -15,3 +15,13 @@ async def get_summary(
     """Return the logged-in user's points, level and where the points came from."""
 
     return gamification.get_summary(user["id"])
+
+
+@router.get("/achievements")
+async def get_achievements(
+    user=Depends(get_current_user),
+    gamification: GamificationRepository = Depends(get_gamification_repository),
+) -> dict:
+    """Return every achievement with the logged-in user's progress on it."""
+
+    return gamification.get_achievements(user["id"])
