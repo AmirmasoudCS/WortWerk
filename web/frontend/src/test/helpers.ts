@@ -7,6 +7,8 @@ import type {
   User,
   WordListItem,
   ArticleRule,
+  Achievement,
+  AchievementsData,
   Award,
   Forecast,
   GamificationSummary,
@@ -203,6 +205,68 @@ export function makeAward(overrides: Partial<Award> = {}): Award {
     points_total: 0,
     level: 1,
     leveled_up: false,
+    achievements: [],
+    ...overrides,
+  };
+}
+
+export function makeAchievement(overrides: Partial<Achievement> = {}): Achievement {
+  return {
+    id: "answers_100",
+    group: "answers",
+    tier: "bronze",
+    name: "Warm-up",
+    description: "Give 100 answers.",
+    unit: "",
+    unlocked: false,
+    unlocked_at: null,
+    value: 37,
+    target: 100,
+    ...overrides,
+  };
+}
+
+export function makeAchievements(
+  overrides: Partial<AchievementsData> = {},
+): AchievementsData {
+  return {
+    groups: [
+      { id: "answers", title: "Answers" },
+      { id: "accuracy", title: "Accuracy" },
+    ],
+    unlocked: 1,
+    total: 4,
+    achievements: [
+      makeAchievement({
+        id: "first_answer",
+        tier: null,
+        name: "First steps",
+        description: "Answer your first word.",
+        unlocked: true,
+        unlocked_at: "2026-12-10T12:00:00Z",
+        value: 1,
+        target: 1,
+      }),
+      makeAchievement(),
+      makeAchievement({
+        id: "answers_500",
+        tier: "silver",
+        name: "Regular",
+        description: "Give 500 answers.",
+        value: 37,
+        target: 500,
+      }),
+      makeAchievement({
+        id: "accuracy_90",
+        group: "accuracy",
+        tier: "bronze",
+        name: "Steady aim",
+        description: "Get at least 90% of 50 answers in a row right.",
+        unit: "%",
+        value: 87.5,
+        target: 90,
+      }),
+    ],
     ...overrides,
   };
 }
