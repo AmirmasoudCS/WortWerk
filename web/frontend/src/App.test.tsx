@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import * as api from "./api";
 import {
+  makeAchievements,
   makeActivity,
   makeForecast,
   makeGamification,
@@ -39,6 +40,7 @@ vi.mock("./api", async () => {
     getForecast: vi.fn(),
     getMixups: vi.fn(),
     getGamification: vi.fn(),
+    getAchievements: vi.fn(),
   };
 });
 
@@ -138,6 +140,23 @@ describe("App", () => {
 
     expect(screen.queryByRole("heading", { name: "Words" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Ready?" })).toBeInTheDocument();
+  });
+
+  it("opens the achievements from the tab bar", async () => {
+    loggedIn();
+    vi.mocked(api.getAchievements).mockResolvedValue(makeAchievements());
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByRole("heading", { name: "Ready?" });
+    await user.click(screen.getByRole("button", { name: "Awards" }));
+
+    expect(await screen.findByRole("heading", { name: "Achievements" })).toBeInTheDocument();
+    expect(await screen.findByRole("article", { name: "First steps" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Practice" }));
+
+    expect(screen.queryByRole("heading", { name: "Achievements" })).toBeNull();
   });
 
   it("opens the ending rules from the tab bar", async () => {
