@@ -72,6 +72,16 @@ class HintOut(BaseModel):
     is_exception: bool
 
 
+class AchievementBrief(BaseModel):
+    """An achievement that was just unlocked."""
+
+    id: str
+    group: str
+    tier: str | None
+    name: str
+    description: str
+
+
 class AwardOut(BaseModel):
     """What an answer or a finished round earned."""
 
@@ -80,6 +90,7 @@ class AwardOut(BaseModel):
     points_total: int
     level: int
     leveled_up: bool
+    achievements: list[AchievementBrief] = []
 
 
 class AnswerResponse(BaseModel):
