@@ -25,14 +25,18 @@ def replay_points(attempts, rounds) -> dict:
     schedule. Nothing is stored: the same history always gives the same
     points, and old history counts as soon as the rules exist. Points
     are never negative. Besides the total, the result lists the points
-    of every answer and round (with the parts they are made of) and the
-    total per source.
+    of every answer and round (with the parts they are made of), the
+    total per source, the words in the order they were first mastered
+    and the number of comebacks (words mastered after a wrong answer).
     """
 
     states: dict[int, dict] = {}
     recent: dict[int, list[bool]] = {}
     last_extra: dict[int, datetime] = {}
     mastered: set[int] = set()
+    mastered_order: list[int] = []
+    had_wrong: set[int] = set()
+    comebacks = 0
 
     answers = []
 
@@ -62,6 +66,9 @@ def replay_points(attempts, rounds) -> dict:
                 parts["extra_practice"] = EXTRA_PRACTICE
                 last_extra[word_id] = answered_at
 
+        if not correct:
+            had_wrong.add(word_id)
+
         history = recent.setdefault(word_id, [])
         history.append(correct)
         del history[:-MASTERY_STREAK]
@@ -72,7 +79,11 @@ def replay_points(attempts, rounds) -> dict:
             and word_id not in mastered
         ):
             mastered.add(word_id)
+            mastered_order.append(word_id)
             parts["mastery"] = MASTERY_BONUS
+
+            if word_id in had_wrong:
+                comebacks += 1
 
         states[word_id] = apply_answer(state, answered_at, correct)
 
@@ -112,6 +123,8 @@ def replay_points(attempts, rounds) -> dict:
     return {
         "total": sum(breakdown.values()),
         "breakdown": breakdown,
+        "mastered_words": mastered_order,
+        "comebacks": comebacks,
         "answers": answers,
         "rounds": round_awards,
     }
