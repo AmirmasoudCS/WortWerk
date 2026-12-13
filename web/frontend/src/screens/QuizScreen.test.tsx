@@ -486,6 +486,13 @@ describe("QuizScreen", () => {
       return { ...result, award: makeAward(overrides) };
     }
 
+    /** The big number of the "Points earned" box (not the lines below it). */
+    async function pointsTotal() {
+      const box = within(await screen.findByRole("region", { name: "Points earned" }));
+
+      return box.getByText("points earned").previousElementSibling;
+    }
+
     /** Every answer is wrong; the award is the same for both words. */
     function answerWrongly(award: Parameters<typeof makeAward>[0] = {}) {
       submitAnswer.mockImplementation(async (wordId) =>
@@ -614,7 +621,7 @@ describe("QuizScreen", () => {
 
       await playTwoWrongAnswers(user);
 
-      expect(await screen.findByText("+6")).toBeInTheDocument();
+      expect(await pointsTotal()).toHaveTextContent("+6");
     });
 
     it("announces a new level on the result screen", async () => {
@@ -652,7 +659,7 @@ describe("QuizScreen", () => {
       const { user } = renderQuiz();
 
       await playTwoWrongAnswers(user);
-      await screen.findByText("+6");
+      expect(await pointsTotal()).toHaveTextContent("+6");
       await user.click(screen.getByRole("button", { name: "Practise again" }));
       await screen.findByRole("heading", { name: "Ready?" });
 
