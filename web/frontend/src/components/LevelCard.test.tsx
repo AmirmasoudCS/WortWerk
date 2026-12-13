@@ -62,7 +62,7 @@ describe("LevelCard", () => {
       "First answers60",
       "Reviews15",
       "Extra practice0",
-      "Words mastered25",
+      "Mastery bonuses25",
       "Rounds0",
     ]);
   });
