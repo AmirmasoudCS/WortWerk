@@ -1,13 +1,25 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  achievementPercent,
+  collectAchievements,
+  describeAchievementProgress,
   describeAward,
+  filterAchievements,
   formatPoints,
+  formatUnlockDate,
+  groupAchievements,
   levelPercent,
   sumParts,
   sumPoints,
+  tierLabel,
 } from "./gamification";
-import { makeAward, makeGamification } from "./test/helpers";
+import {
+  makeAchievement,
+  makeAchievements,
+  makeAward,
+  makeGamification,
+} from "./test/helpers";
 
 describe("formatPoints", () => {
   it("adds thousands separators", () => {
@@ -79,5 +91,115 @@ describe("sumParts and sumPoints", () => {
   it("is empty for no awards", () => {
     expect(sumParts([])).toEqual({});
     expect(sumPoints([])).toBe(0);
+  });
+});
+
+describe("tierLabel", () => {
+  it("writes the tier out", () => {
+    expect(tierLabel("bronze")).toBe("Bronze");
+    expect(tierLabel("silver")).toBe("Silver");
+    expect(tierLabel("gold")).toBe("Gold");
+  });
+
+  it("is empty for an achievement without tiers", () => {
+    expect(tierLabel(null)).toBe("");
+  });
+});
+
+describe("filterAchievements", () => {
+  const { achievements } = makeAchievements();
+
+  it("keeps everything for all", () => {
+    expect(filterAchievements(achievements, "all")).toHaveLength(4);
+  });
+
+  it("keeps the unlocked or the locked ones", () => {
+    expect(filterAchievements(achievements, "unlocked").map((a) => a.id)).toEqual(["first_answer"]);
+    expect(filterAchievements(achievements, "locked")).toHaveLength(3);
+  });
+});
+
+describe("groupAchievements", () => {
+  it("groups in the order of the groups", () => {
+    const { groups, achievements } = makeAchievements();
+
+    const grouped = groupAchievements(groups, achievements);
+
+    expect(grouped.map((entry) => entry.group.id)).toEqual(["answers", "accuracy"]);
+    expect(grouped[0].achievements.map((a) => a.id)).toEqual([
+      "first_answer",
+      "answers_100",
+      "answers_500",
+    ]);
+  });
+
+  it("leaves out groups without achievements", () => {
+    const { groups, achievements } = makeAchievements();
+
+    const grouped = groupAchievements(groups, achievements.slice(0, 1));
+
+    expect(grouped.map((entry) => entry.group.id)).toEqual(["answers"]);
+  });
+});
+
+describe("achievementPercent", () => {
+  it("is how far the achievement is", () => {
+    expect(achievementPercent(makeAchievement({ value: 25, target: 100 }))).toBe(25);
+  });
+
+  it("is full when unlocked", () => {
+    expect(achievementPercent(makeAchievement({ unlocked: true, value: 0 }))).toBe(100);
+  });
+
+  it("stays between 0 and 100 and copes with a target of 0", () => {
+    expect(achievementPercent(makeAchievement({ value: 500, target: 100 }))).toBe(100);
+    expect(achievementPercent(makeAchievement({ value: -3, target: 100 }))).toBe(0);
+    expect(achievementPercent(makeAchievement({ value: 3, target: 0 }))).toBe(0);
+  });
+});
+
+describe("describeAchievementProgress", () => {
+  it("writes the value and the target", () => {
+    expect(describeAchievementProgress(makeAchievement({ value: 37, target: 100 }))).toBe(
+      "37 of 100",
+    );
+    expect(describeAchievementProgress(makeAchievement({ value: 1200, target: 2000 }))).toBe(
+      "1,200 of 2,000",
+    );
+  });
+
+  it("keeps the unit and one decimal for fractions", () => {
+    const achievement = makeAchievement({ unit: "%", value: 87.5, target: 90 });
+
+    expect(describeAchievementProgress(achievement)).toBe("87.5% of 90%");
+  });
+});
+
+describe("formatUnlockDate", () => {
+  it("shows the day, month and year", () => {
+    expect(formatUnlockDate("2026-12-10T12:00:00Z", "UTC")).toBe("10 Dec 2026");
+  });
+
+  it("returns text that is not a time unchanged", () => {
+    expect(formatUnlockDate("soon")).toBe("soon");
+  });
+});
+
+describe("collectAchievements", () => {
+  const first = makeAchievement({ id: "first_answer", name: "First steps" });
+  const second = makeAchievement({ id: "answers_100", name: "Warm-up" });
+
+  it("collects the achievements of all awards, each one once", () => {
+    const awards = [
+      makeAward({ achievements: [first] }),
+      makeAward({ achievements: [] }),
+      makeAward({ achievements: [first, second] }),
+    ];
+
+    expect(collectAchievements(awards).map((a) => a.id)).toEqual(["first_answer", "answers_100"]);
+  });
+
+  it("is empty for no awards", () => {
+    expect(collectAchievements([])).toEqual([]);
   });
 });
