@@ -20,12 +20,57 @@ export type Hint = {
   is_exception: boolean;
 };
 
+export type PointSource =
+  | "first_answers"
+  | "reviews"
+  | "extra_practice"
+  | "mastery"
+  | "rounds";
+
+export type PointParts = Partial<Record<PointSource, number>>;
+
+/** What an answer or a finished round earned. */
+export type Award = {
+  points_earned: number;
+  parts: PointParts;
+  points_total: number;
+  level: number;
+  leveled_up: boolean;
+};
+
 export type AnswerResult = {
   is_correct: boolean;
   correct_article: Article;
   german: string;
   hint: Hint | null;
+  award: Award;
 };
+
+export type RoundSaved = {
+  status: string;
+  award: Award;
+};
+
+export type PointRule = {
+  source: PointSource;
+  label: string;
+  points: string;
+};
+
+export type GamificationSummary = {
+  points: number;
+  level: number;
+  level_start: number;
+  next_level_at: number;
+  points_into_level: number;
+  points_to_next: number;
+  breakdown: Record<PointSource, number>;
+  rules: PointRule[];
+};
+
+export function getGamification(): Promise<GamificationSummary> {
+  return request<GamificationSummary>("/gamification/summary");
+}
 
 export type PracticeMode = "regular" | "weak";
 
@@ -371,8 +416,8 @@ export function saveRound(
   total: number,
   correct: number,
   durationMs: number,
-): Promise<unknown> {
-  return request<unknown>("/practice/rounds", {
+): Promise<RoundSaved> {
+  return request<RoundSaved>("/practice/rounds", {
     method: "POST",
     body: JSON.stringify({
       mode,
