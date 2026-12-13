@@ -238,3 +238,48 @@ def test_the_rules_shown_to_users_cover_every_source():
     assert "+10" in POINT_RULES[0]["points"]
     assert "+3" in POINT_RULES[0]["points"]
     assert "+25" in POINT_RULES[3]["points"]
+
+
+def test_replay_lists_the_mastered_words_in_the_order_they_were_mastered():
+    rows = attempts(
+        (1, True, at(days=0)),
+        (2, True, at(days=0, hours=1)),
+        (2, True, at(days=1, hours=1)),
+        (1, True, at(days=1)),
+        (2, True, at(days=4, hours=1)),
+        (1, True, at(days=4)),
+    )
+
+    assert replay_points(rows, [])["mastered_words"] == [2, 1]
+
+
+def test_replay_lists_a_mastered_word_once():
+    days = [0, 1, 4, 5, 6, 9, 20]
+    rows = attempts(*[(1, True, at(days=day)) for day in days])
+
+    assert replay_points(rows, [])["mastered_words"] == [1]
+
+
+def test_a_comeback_is_a_word_mastered_after_a_wrong_answer():
+    rows = attempts(
+        (1, False, at(days=0)),
+        (1, True, at(days=0, hours=1)),
+        (1, True, at(days=1, hours=2)),
+        (1, True, at(days=5)),
+        (2, True, at(days=0)),
+        (2, True, at(days=1)),
+        (2, True, at(days=4)),
+    )
+
+    result = replay_points(rows, [])
+
+    assert result["mastered_words"] == [2, 1] or result["mastered_words"] == [1, 2]
+    assert result["comebacks"] == 1
+
+
+def test_no_comebacks_without_mastery_or_wrong_answers():
+    rows = attempts((1, False, at()), (1, True, at(hours=1)))
+
+    assert replay_points(rows, [])["comebacks"] == 0
+    assert replay_points([], [])["comebacks"] == 0
+    assert replay_points([], [])["mastered_words"] == []
