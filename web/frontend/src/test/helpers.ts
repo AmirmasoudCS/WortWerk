@@ -7,8 +7,11 @@ import type {
   User,
   WordListItem,
   ArticleRule,
+  Award,
   Forecast,
+  GamificationSummary,
   Mixups,
+  RoundSaved,
   WordHistory,
 } from "../api";
 
@@ -187,6 +190,69 @@ export function makeWordHistory(overrides: Partial<WordHistory> = {}): WordHisto
         is_correct: true,
         response_ms: null,
         answered_at: "2026-12-08T12:00:00Z",
+      },
+    ],
+    ...overrides,
+  };
+}
+
+export function makeAward(overrides: Partial<Award> = {}): Award {
+  return {
+    points_earned: 0,
+    parts: {},
+    points_total: 0,
+    level: 1,
+    leveled_up: false,
+    ...overrides,
+  };
+}
+
+export function makeRoundSaved(overrides: Partial<Award> = {}): RoundSaved {
+  return { status: "saved", award: makeAward(overrides) };
+}
+
+export function makeGamification(
+  overrides: Partial<GamificationSummary> = {},
+): GamificationSummary {
+  return {
+    points: 1240,
+    level: 5,
+    level_start: 1000,
+    next_level_at: 1800,
+    points_into_level: 240,
+    points_to_next: 560,
+    breakdown: {
+      first_answers: 600,
+      reviews: 300,
+      extra_practice: 40,
+      mastery: 250,
+      rounds: 50,
+    },
+    rules: [
+      {
+        source: "first_answers",
+        label: "First answer to a word",
+        points: "+10 if correct, +3 if wrong",
+      },
+      {
+        source: "reviews",
+        label: "Correct review of a word that is due",
+        points: "+4 to +10, more for higher review stages",
+      },
+      {
+        source: "extra_practice",
+        label: "Correct extra practice of a word that is not due",
+        points: "+1, once a day per word",
+      },
+      {
+        source: "mastery",
+        label: "Word mastered for the first time",
+        points: "+25",
+      },
+      {
+        source: "rounds",
+        label: "Finished round of 5+ answers",
+        points: "+5, +5 more if every answer is correct",
       },
     ],
     ...overrides,
