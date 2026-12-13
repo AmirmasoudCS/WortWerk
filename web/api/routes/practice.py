@@ -106,7 +106,7 @@ async def submit_answer(
             result["correct_article"],
         )
 
-    award = gamification.get_answer_award(user["id"])
+    award = gamification.award_answer(user["id"])
 
     return AnswerResponse(**result, hint=hint, award=AwardOut(**award))
 
@@ -130,5 +130,5 @@ async def save_round(
 
     return {
         "status": "saved",
-        "award": gamification.get_round_award(user["id"]),
+        "award": gamification.award_round(user["id"]),
     }
