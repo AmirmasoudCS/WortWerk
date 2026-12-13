@@ -135,3 +135,163 @@ def test_points_are_separate_for_each_user(
     assert gamification.get_summary(other_user_id)["points"] == 0
     assert gamification.get_answer_award(other_user_id)["points_earned"] == 0
     assert gamification.get_round_award(other_user_id)["points_earned"] == 0
+
+
+def test_achievements_of_a_new_user_are_all_locked(gamification, user_id):
+    data = gamification.get_achievements(user_id)
+
+    assert data["unlocked"] == 0
+    assert data["total"] == len(data["achievements"])
+    assert data["total"] >= 20
+    assert [group["id"] for group in data["groups"]][0] == "answers"
+    assert all(item["unlocked"] is False for item in data["achievements"])
+    assert all(item["unlocked_at"] is None for item in data["achievements"])
+
+
+def test_achievements_show_the_progress_towards_each_one(
+    progress,
+    gamification,
+    words,
+    user_id,
+):
+    for _ in range(3):
+        progress.record_attempt(user_id, words["Hund"], "der")
+
+    items = {item["id"]: item for item in gamification.get_achievements(user_id)["achievements"]}
+
+    assert items["answers_100"]["value"] == 3
+    assert items["answers_100"]["target"] == 100
+    assert items["accuracy_90"]["unit"] == "%"
+    assert items["first_answer"]["unlocked"] is True
+
+
+def test_the_first_answer_unlocks_the_first_achievement(progress, gamification, words, user_id):
+    progress.record_attempt(user_id, words["Hund"], "der")
+
+    award = gamification.award_answer(user_id)
+
+    assert [item["id"] for item in award["achievements"]] == ["first_answer"]
+    assert award["achievements"][0]["name"] == "First steps"
+    assert award["points_earned"] == 10
+
+
+def test_an_unlock_is_announced_only_once(progress, gamification, words, user_id):
+    progress.record_attempt(user_id, words["Hund"], "der")
+    gamification.award_answer(user_id)
+
+    progress.record_attempt(user_id, words["Katze"], "die")
+
+    assert gamification.award_answer(user_id)["achievements"] == []
+
+
+def test_unlocks_are_saved_with_the_time(progress, gamification, words, user_id):
+    progress.record_attempt(user_id, words["Hund"], "der")
+    gamification.award_answer(user_id)
+
+    items = {item["id"]: item for item in gamification.get_achievements(user_id)["achievements"]}
+
+    assert items["first_answer"]["unlocked"] is True
+    assert items["first_answer"]["unlocked_at"].endswith("Z")
+    assert "T" in items["first_answer"]["unlocked_at"]
+
+
+def test_a_finished_round_can_unlock_achievements(progress, gamification, user_id):
+    progress.record_round(user_id, "regular", 5, 5, 20000)
+
+    award = gamification.award_round(user_id)
+
+    assert [item["id"] for item in award["achievements"]] == ["rounds_1", "perfect_1"]
+
+
+def test_a_short_round_unlocks_nothing(progress, gamification, user_id):
+    progress.record_round(user_id, "regular", 4, 4, 20000)
+
+    assert gamification.award_round(user_id)["achievements"] == []
+
+
+def test_older_history_is_saved_quietly(db, progress, gamification, words, user_id):
+    names = list(words)
+
+    for number in range(99):
+        add_attempt(
+            db,
+            user_id,
+            words[names[number % len(names)]],
+            number % 2 == 0,
+            timestamp_ago(hours=300 - number),
+        )
+
+    progress.record_attempt(user_id, words["Hund"], "der")
+
+    award = gamification.award_answer(user_id)
+    saved = {item["id"] for item in gamification.get_achievements(user_id)["achievements"] if item["unlocked"]}
+
+    assert [item["id"] for item in award["achievements"]] == ["answers_100"]
+    assert {"first_answer", "answers_100"} <= saved
+
+
+def test_a_summary_check_saves_older_unlocks_without_announcing_them(
+    progress,
+    gamification,
+    words,
+    user_id,
+):
+    progress.record_attempt(user_id, words["Hund"], "der")
+
+    assert gamification.get_achievements(user_id)["unlocked"] == 1
+
+    progress.record_attempt(user_id, words["Katze"], "die")
+
+    assert gamification.award_answer(user_id)["achievements"] == []
+
+
+def test_checking_achievements_twice_changes_nothing(progress, gamification, words, user_id):
+    progress.record_attempt(user_id, words["Hund"], "der")
+
+    first = gamification.get_achievements(user_id)
+    second = gamification.get_achievements(user_id)
+
+    assert first == second
+
+
+def test_an_unlock_is_never_taken_away(db, progress, gamification, words, user_id):
+    db.execute(
+        "INSERT INTO user_achievements (user_id, achievement_id) VALUES (?, ?)",
+        (user_id, "answers_2000"),
+    )
+
+    items = {item["id"]: item for item in gamification.get_achievements(user_id)["achievements"]}
+
+    assert items["answers_2000"]["unlocked"] is True
+    assert items["answers_2000"]["value"] == 0
+
+
+def test_achievements_are_separate_for_each_user(
+    progress,
+    gamification,
+    words,
+    user_id,
+    other_user_id,
+):
+    progress.record_attempt(user_id, words["Hund"], "der")
+    gamification.award_answer(user_id)
+
+    assert gamification.get_achievements(user_id)["unlocked"] == 1
+    assert gamification.get_achievements(other_user_id)["unlocked"] == 0
+    assert gamification.award_answer(other_user_id)["achievements"] == []
+
+
+def test_deleting_a_user_deletes_their_achievements(
+    db,
+    users,
+    progress,
+    gamification,
+    words,
+):
+    user = users.create_user("kim_x", "geheim123")
+
+    progress.record_attempt(user, words["Hund"], "der")
+    gamification.award_answer(user)
+    users.delete_user(user, "geheim123")
+
+    assert db.fetch_all("SELECT * FROM user_achievements") == []
