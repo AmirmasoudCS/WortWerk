@@ -1,11 +1,18 @@
 from src.database.database import Database
+from src.gamification.achievements import (
+    ACHIEVEMENTS,
+    GROUPS,
+    brief,
+    build_snapshot,
+    evaluate,
+)
 from src.gamification.levels import level_for_points, level_progress
 from src.gamification.points import replay_points
 from src.gamification.rules import POINT_RULES
 
 
 class GamificationRepository:
-    """Works out a user's points and level from their practice history."""
+    """Works out a user's points, level and achievements from their history."""
 
     def __init__(self, db: Database):
         self.db = db
@@ -13,7 +20,8 @@ class GamificationRepository:
     def get_summary(self, user_id: int) -> dict:
         """Return the user's points, level, progress and point sources."""
 
-        replay = self._replay(user_id)
+        attempts, rounds, _ = self._load(user_id)
+        replay = replay_points(attempts, rounds)
 
         return {
             "points": replay["total"],
@@ -23,23 +31,92 @@ class GamificationRepository:
         }
 
     def get_answer_award(self, user_id: int) -> dict:
-        """Return what the user's latest answer earned."""
+        """Return the points the user's latest answer earned."""
 
-        replay = self._replay(user_id)
+        attempts, rounds, _ = self._load(user_id)
+        replay = replay_points(attempts, rounds)
         latest = replay["answers"][-1] if replay["answers"] else None
 
         return self._award(replay["total"], latest)
 
     def get_round_award(self, user_id: int) -> dict:
-        """Return what the user's latest finished round earned."""
+        """Return the points the user's latest finished round earned."""
 
-        replay = self._replay(user_id)
+        attempts, rounds, _ = self._load(user_id)
+        replay = replay_points(attempts, rounds)
         latest = replay["rounds"][-1] if replay["rounds"] else None
 
         return self._award(replay["total"], latest)
 
-    def _replay(self, user_id: int) -> dict:
-        """Replay all of the user's answers and rounds."""
+    def award_answer(self, user_id: int) -> dict:
+        """Return what the latest answer earned, with the achievements it unlocked.
+
+        Achievements reached by the earlier history are saved quietly;
+        only those that this answer made reachable are reported.
+        """
+
+        attempts, rounds, words = self._load(user_id)
+        replay, results = self._evaluate(attempts, rounds, words)
+        _, before = self._evaluate(attempts[:-1], rounds, words)
+
+        latest = replay["answers"][-1] if replay["answers"] else None
+        award = self._award(replay["total"], latest)
+        award["achievements"] = self._announce(user_id, results, before)
+
+        return award
+
+    def award_round(self, user_id: int) -> dict:
+        """Return what the latest finished round earned, with new achievements."""
+
+        attempts, rounds, words = self._load(user_id)
+        replay, results = self._evaluate(attempts, rounds, words)
+        _, before = self._evaluate(attempts, rounds[:-1], words)
+
+        latest = replay["rounds"][-1] if replay["rounds"] else None
+        award = self._award(replay["total"], latest)
+        award["achievements"] = self._announce(user_id, results, before)
+
+        return award
+
+    def get_achievements(self, user_id: int) -> dict:
+        """Return every achievement with the user's progress on it.
+
+        Anything the user's history already reaches is saved first, so an
+        unlock is never lost and never revoked.
+        """
+
+        attempts, rounds, words = self._load(user_id)
+        _, results = self._evaluate(attempts, rounds, words)
+
+        self._store(user_id, results)
+        unlocked_at = self._unlock_times(user_id)
+
+        achievements = []
+
+        for achievement in ACHIEVEMENTS:
+            result = results[achievement["id"]]
+            unlocked_time = unlocked_at.get(achievement["id"])
+
+            achievements.append(
+                {
+                    **brief(achievement),
+                    "unit": achievement["unit"],
+                    "unlocked": unlocked_time is not None,
+                    "unlocked_at": unlocked_time,
+                    "value": result["value"],
+                    "target": result["target"],
+                }
+            )
+
+        return {
+            "groups": GROUPS,
+            "unlocked": sum(1 for item in achievements if item["unlocked"]),
+            "total": len(achievements),
+            "achievements": achievements,
+        }
+
+    def _load(self, user_id: int):
+        """Read the user's answers and rounds (oldest first) and the words."""
 
         attempts = self.db.fetch_all(
             """
@@ -61,7 +138,78 @@ class GamificationRepository:
             (user_id,),
         )
 
-        return replay_points(attempts, rounds)
+        words = self.db.fetch_all("SELECT id, article, level FROM vocabulary")
+
+        return attempts, rounds, words
+
+    @staticmethod
+    def _evaluate(attempts, rounds, words):
+        """Replay a history and check the achievements against it."""
+
+        replay = replay_points(attempts, rounds)
+        snapshot = build_snapshot(replay, attempts, rounds, words, replay["total"])
+
+        return replay, evaluate(snapshot)
+
+    def _store(self, user_id: int, results: dict) -> set[str]:
+        """Save the achievements that are reached; return the new ones."""
+
+        stored = {
+            row["achievement_id"]
+            for row in self.db.fetch_all(
+                "SELECT achievement_id FROM user_achievements WHERE user_id = ?",
+                (user_id,),
+            )
+        }
+
+        new = {
+            achievement_id
+            for achievement_id, result in results.items()
+            if result["unlocked"] and achievement_id not in stored
+        }
+
+        for achievement_id in sorted(new):
+            self.db.execute(
+                """
+                INSERT OR IGNORE INTO user_achievements (user_id, achievement_id)
+                VALUES (?, ?)
+                """,
+                (user_id, achievement_id),
+            )
+
+        return new
+
+    def _announce(self, user_id: int, results: dict, before: dict) -> list[dict]:
+        """Save the reached achievements; return those that are new news.
+
+        An achievement counts as news when it was not yet reached before
+        the latest answer or round.
+        """
+
+        new = self._store(user_id, results)
+
+        return [
+            brief(achievement)
+            for achievement in ACHIEVEMENTS
+            if achievement["id"] in new and not before[achievement["id"]]["unlocked"]
+        ]
+
+    def _unlock_times(self, user_id: int) -> dict[str, str]:
+        """Return when each saved achievement was unlocked (UTC, ISO format)."""
+
+        rows = self.db.fetch_all(
+            """
+            SELECT achievement_id, unlocked_at
+            FROM user_achievements
+            WHERE user_id = ?
+            """,
+            (user_id,),
+        )
+
+        return {
+            row["achievement_id"]: row["unlocked_at"].replace(" ", "T") + "Z"
+            for row in rows
+        }
 
     @staticmethod
     def _award(total: int, entry: dict | None) -> dict:
