@@ -1,4 +1,13 @@
-import type { Award, GamificationSummary, PointParts, PointSource } from "./api";
+import type {
+  Achievement,
+  AchievementGroup,
+  AchievementTier,
+  Award,
+  GamificationSummary,
+  PointParts,
+  PointSource,
+  UnlockedAchievement,
+} from "./api";
 
 export const POINT_SOURCES: PointSource[] = [
   "first_answers",
@@ -71,4 +80,101 @@ export function sumParts(awards: Award[]): PointParts {
 /** All the points of several awards. */
 export function sumPoints(awards: Award[]): number {
   return awards.reduce((sum, award) => sum + award.points_earned, 0);
+}
+
+export type AchievementFilter = "all" | "unlocked" | "locked";
+
+export const TIER_LABELS: Record<string, string> = {
+  bronze: "Bronze",
+  silver: "Silver",
+  gold: "Gold",
+};
+
+/** The tier as text, or an empty string for achievements without tiers. */
+export function tierLabel(tier: AchievementTier): string {
+  return tier ? TIER_LABELS[tier] : "";
+}
+
+/** The achievements that match the filter. */
+export function filterAchievements(
+  achievements: Achievement[],
+  filter: AchievementFilter,
+): Achievement[] {
+  if (filter === "all") {
+    return achievements;
+  }
+
+  return achievements.filter((achievement) =>
+    filter === "unlocked" ? achievement.unlocked : !achievement.unlocked,
+  );
+}
+
+/** Groups achievements in the order of the groups. Empty groups are left out. */
+export function groupAchievements(
+  groups: AchievementGroup[],
+  achievements: Achievement[],
+): { group: AchievementGroup; achievements: Achievement[] }[] {
+  return groups
+    .map((group) => ({
+      group,
+      achievements: achievements.filter((achievement) => achievement.group === group.id),
+    }))
+    .filter((entry) => entry.achievements.length > 0);
+}
+
+/** How far a locked achievement is, from 0 to 100. */
+export function achievementPercent(achievement: Achievement): number {
+  if (achievement.unlocked) {
+    return 100;
+  }
+
+  if (achievement.target <= 0) {
+    return 0;
+  }
+
+  return Math.min(100, Math.max(0, (achievement.value / achievement.target) * 100));
+}
+
+function formatNumber(value: number): string {
+  return Number.isInteger(value) ? formatPoints(value) : value.toFixed(1);
+}
+
+/** Progress as text, e.g. "37 of 100" or "87.5% of 90%". */
+export function describeAchievementProgress(achievement: Achievement): string {
+  const { unit } = achievement;
+
+  return `${formatNumber(achievement.value)}${unit} of ${formatNumber(achievement.target)}${unit}`;
+}
+
+/** The day an achievement was unlocked, in the viewer's time zone, e.g. "10 Dec 2026". */
+export function formatUnlockDate(iso: string, timeZone?: string): string {
+  const date = new Date(iso);
+
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone,
+  }).format(date);
+}
+
+/** The achievements unlocked by several awards, each one once. */
+export function collectAchievements(awards: Award[]): UnlockedAchievement[] {
+  const seen = new Set<string>();
+  const collected: UnlockedAchievement[] = [];
+
+  for (const award of awards) {
+    for (const achievement of award.achievements) {
+      if (!seen.has(achievement.id)) {
+        seen.add(achievement.id);
+        collected.push(achievement);
+      }
+    }
+  }
+
+  return collected;
 }
