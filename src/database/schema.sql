@@ -56,3 +56,12 @@ CREATE TABLE IF NOT EXISTS practice_rounds (
 
 CREATE INDEX IF NOT EXISTS idx_rounds_user_date
     ON practice_rounds (user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS user_achievements (
+    user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    achievement_id TEXT NOT NULL,
+
+    unlocked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (user_id, achievement_id)
+);
