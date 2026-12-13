@@ -5,6 +5,7 @@ import {
   ARTICLES,
   getActivity,
   getForecast,
+  getGamification,
   getMixups,
   getRoundHistory,
   getSummary,
@@ -14,6 +15,7 @@ import type {
   ActivityDay,
   AnswerCounts,
   Forecast,
+  GamificationSummary,
   Mixups,
   RoundHistoryData,
   Summary,
@@ -23,6 +25,7 @@ import type {
 import AccountSettings from "../components/AccountSettings";
 import AppearanceSettings from "../components/AppearanceSettings";
 import ForecastCard from "../components/ForecastCard";
+import LevelCard from "../components/LevelCard";
 import MixupsCard from "../components/MixupsCard";
 import RoundHistory from "../components/RoundHistory";
 import { formatSeconds } from "../format";
@@ -50,6 +53,7 @@ type ProfileData = {
   rounds: RoundHistoryData;
   forecast: Forecast;
   mixups: Mixups;
+  gamification: GamificationSummary;
 };
 
 type Props = {
@@ -123,16 +127,18 @@ export default function ProfileScreen({
     setError("");
 
     try {
-      const [summary, activity, weakWords, rounds, forecast, mixups] = await Promise.all([
-        getSummary(),
-        getActivity(ACTIVITY_DAYS),
-        getWeakWords(WEAK_WORD_LIMIT),
-        getRoundHistory(ROUND_HISTORY_LIMIT),
-        getForecast(),
-        getMixups(),
-      ]);
+      const [summary, activity, weakWords, rounds, forecast, mixups, gamification] =
+        await Promise.all([
+          getSummary(),
+          getActivity(ACTIVITY_DAYS),
+          getWeakWords(WEAK_WORD_LIMIT),
+          getRoundHistory(ROUND_HISTORY_LIMIT),
+          getForecast(),
+          getMixups(),
+          getGamification(),
+        ]);
 
-      setData({ summary, activity, weakWords, rounds, forecast, mixups });
+      setData({ summary, activity, weakWords, rounds, forecast, mixups, gamification });
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) {
         onLogout();
@@ -192,6 +198,8 @@ export default function ProfileScreen({
           Loading your progress…
         </p>
       )}
+
+      {data !== null && <LevelCard summary={data.gamification} />}
 
       {data !== null && data.summary.attempts === 0 && (
         <section className={`${CARD_CLASSES} text-center text-stone-500 dark:text-stone-400`}>
