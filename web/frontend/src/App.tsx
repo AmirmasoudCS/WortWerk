@@ -6,6 +6,7 @@ import TabBar from "./components/TabBar";
 import type { Tab } from "./components/TabBar";
 import { applyPreferences, loadPreferences, savePreferences } from "./preferences";
 import type { Preferences } from "./preferences";
+import AchievementsScreen from "./screens/AchievementsScreen";
 import AuthScreen from "./screens/AuthScreen";
 import ProfileScreen from "./screens/ProfileScreen";
 import QuizScreen from "./screens/QuizScreen";
@@ -123,6 +124,8 @@ export default function App() {
         {tab === "words" && <WordsScreen onUnauthorized={handleLogout} />}
 
         {tab === "rules" && <RulesScreen onUnauthorized={handleLogout} />}
+
+        {tab === "awards" && <AchievementsScreen onUnauthorized={handleLogout} />}
 
         {tab === "profile" && (
           <ProfileScreen
