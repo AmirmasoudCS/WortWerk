@@ -134,6 +134,7 @@ def test_protected_routes_need_a_token(client):
         "/api/stats/forecast",
         "/api/stats/mixups",
         "/api/stats/words/1/history",
+        "/api/gamification/summary",
         "/api/hints/rules",
     ):
         assert client.get(path).status_code == 401, path
@@ -724,6 +725,13 @@ def test_correct_answer_has_no_hint(client, api_words):
         "correct_article": "der",
         "german": "Hund",
         "hint": None,
+        "award": {
+            "points_earned": 10,
+            "parts": {"first_answers": 10},
+            "points_total": 10,
+            "level": 1,
+            "leveled_up": False,
+        },
     }
 
 
@@ -829,6 +837,129 @@ def test_stats_are_separate_per_user(client, api_words):
 
     assert client.get("/api/stats/summary", headers=ben).json()["attempts"] == 0
     assert client.get("/api/stats/weak-words", headers=ben).json() == []
+
+
+# ---------- points ----------
+
+
+def test_answers_earn_points_by_the_rules(client, api_words):
+    headers = login_headers(client)
+    hund = api_words["Hund"]
+
+    awards = [
+        answer(client, headers, hund, article).json()["award"]
+        for article in ("die", "der", "der", "der", "die")
+    ]
+
+    assert [award["points_earned"] for award in awards] == [3, 4, 1, 25, 0]
+    assert awards[0]["parts"] == {"first_answers": 3}
+    assert awards[1]["parts"] == {"reviews": 4}
+    assert awards[2]["parts"] == {"extra_practice": 1}
+    assert awards[3]["parts"] == {"mastery": 25}
+    assert awards[4]["parts"] == {}
+    assert [award["points_total"] for award in awards] == [3, 7, 8, 33, 33]
+
+
+def test_a_wrong_answer_earns_nothing_after_the_first(client, api_words):
+    headers = login_headers(client)
+
+    answer(client, headers, api_words["Hund"], "die")
+    second = answer(client, headers, api_words["Hund"], "das").json()
+
+    assert second["award"]["points_earned"] == 0
+    assert second["award"]["points_total"] == 3
+
+
+def test_finishing_a_round_earns_a_bonus(client):
+    headers = login_headers(client)
+
+    response = client.post(
+        "/api/practice/rounds",
+        headers=headers,
+        json={"mode": "regular", "total": 10, "correct": 10, "duration_ms": 48000},
+    )
+
+    assert response.status_code == 201
+    assert response.json() == {
+        "status": "saved",
+        "award": {
+            "points_earned": 10,
+            "parts": {"rounds": 10},
+            "points_total": 10,
+            "level": 1,
+            "leveled_up": False,
+        },
+    }
+
+
+def test_a_short_round_earns_no_bonus_through_the_api(client):
+    headers = login_headers(client)
+
+    response = client.post(
+        "/api/practice/rounds",
+        headers=headers,
+        json={"mode": "regular", "total": 3, "correct": 3, "duration_ms": 9000},
+    )
+
+    assert response.json()["award"]["points_earned"] == 0
+
+
+def test_summary_of_a_new_user(client):
+    headers = login_headers(client)
+
+    summary = client.get("/api/gamification/summary", headers=headers).json()
+
+    assert summary["points"] == 0
+    assert summary["level"] == 1
+    assert summary["next_level_at"] == 100
+    assert summary["points_to_next"] == 100
+    assert summary["breakdown"]["first_answers"] == 0
+    assert [rule["source"] for rule in summary["rules"]] == [
+        "first_answers",
+        "reviews",
+        "extra_practice",
+        "mastery",
+        "rounds",
+    ]
+
+
+def test_summary_adds_up_answers_and_rounds(client, api_words):
+    headers = login_headers(client)
+
+    answer(client, headers, api_words["Hund"], "der")
+    answer(client, headers, api_words["Katze"], "der")
+    client.post(
+        "/api/practice/rounds",
+        headers=headers,
+        json={"mode": "regular", "total": 5, "correct": 3, "duration_ms": 9000},
+    )
+
+    summary = client.get("/api/gamification/summary", headers=headers).json()
+
+    assert summary["points"] == 10 + 3 + 5
+    assert summary["breakdown"]["first_answers"] == 13
+    assert summary["breakdown"]["rounds"] == 5
+
+
+def test_summary_matches_the_award_total(client, api_words):
+    headers = login_headers(client)
+
+    award = answer(client, headers, api_words["Hund"], "der").json()["award"]
+    summary = client.get("/api/gamification/summary", headers=headers).json()
+
+    assert summary["points"] == award["points_total"]
+    assert summary["level"] == award["level"]
+
+
+def test_points_are_separate_for_each_user(client, api_words):
+    anna = login_headers(client, "anna")
+    ben = login_headers(client, "ben_k")
+
+    answer(client, anna, api_words["Hund"], "der")
+
+    assert client.get("/api/gamification/summary", headers=anna).json()["points"] == 10
+    assert client.get("/api/gamification/summary", headers=ben).json()["points"] == 0
+    assert answer(client, ben, api_words["Hund"], "der").json()["award"]["points_total"] == 10
 
 
 # ---------- rounds ----------
