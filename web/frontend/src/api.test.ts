@@ -6,6 +6,7 @@ import {
   clearToken,
   deleteAccount,
   getArticleRules,
+  getAchievements,
   getForecast,
   getGamification,
   getMixups,
@@ -458,5 +459,30 @@ describe("points", () => {
     mockFetch(jsonResponse({ detail: "Please log in again." }, 401));
 
     await expect(getGamification()).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe("achievements request", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(TOKEN_KEY, "abc");
+  });
+
+  it("loads the achievements with the session token", async () => {
+    const data = { groups: [], unlocked: 0, total: 0, achievements: [] };
+    const fetchMock = mockFetch(jsonResponse(data));
+
+    await expect(getAchievements()).resolves.toEqual(data);
+
+    const { url, headers } = lastRequest(fetchMock);
+
+    expect(url).toBe("/api/gamification/achievements");
+    expect(headers.get("Authorization")).toBe("Bearer abc");
+  });
+
+  it("reports an expired session", async () => {
+    mockFetch(jsonResponse({ detail: "Please log in again." }, 401));
+
+    await expect(getAchievements()).rejects.toMatchObject({ status: 401 });
   });
 });
