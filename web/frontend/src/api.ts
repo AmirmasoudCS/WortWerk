@@ -30,13 +30,49 @@ export type PointSource =
 export type PointParts = Partial<Record<PointSource, number>>;
 
 /** What an answer or a finished round earned. */
+export type AchievementTier = "bronze" | "silver" | "gold" | null;
+
+/** An achievement that was just unlocked. */
+export type UnlockedAchievement = {
+  id: string;
+  group: string;
+  tier: AchievementTier;
+  name: string;
+  description: string;
+};
+
 export type Award = {
   points_earned: number;
   parts: PointParts;
   points_total: number;
   level: number;
   leveled_up: boolean;
+  achievements: UnlockedAchievement[];
 };
+
+export type Achievement = UnlockedAchievement & {
+  unit: string;
+  unlocked: boolean;
+  unlocked_at: string | null;
+  value: number;
+  target: number;
+};
+
+export type AchievementGroup = {
+  id: string;
+  title: string;
+};
+
+export type AchievementsData = {
+  groups: AchievementGroup[];
+  unlocked: number;
+  total: number;
+  achievements: Achievement[];
+};
+
+export function getAchievements(): Promise<AchievementsData> {
+  return request<AchievementsData>("/gamification/achievements");
+}
 
 export type AnswerResult = {
   is_correct: boolean;
