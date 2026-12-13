@@ -11,12 +11,21 @@ import {
 import type {
   AnswerResult,
   Article,
+  Award,
   PracticeMode,
   Question,
   ReviewOverview,
   User,
 } from "../api";
 import { formatClock, formatSeconds } from "../format";
+import {
+  POINT_SOURCES,
+  SOURCE_TITLES,
+  describeAward,
+  formatPoints,
+  sumParts,
+  sumPoints,
+} from "../gamification";
 import type { RoundSettings } from "../settings";
 import { ARTICLE_STYLES } from "../theme";
 
@@ -105,6 +114,8 @@ export default function QuizScreen({
   const [elapsedMs, setElapsedMs] = useState(0);
   const [responseTimes, setResponseTimes] = useState<number[]>([]);
   const [lastRound, setLastRound] = useState<RoundResult | null>(null);
+  const [awards, setAwards] = useState<Award[]>([]);
+  const [roundAward, setRoundAward] = useState<Award | null>(null);
   const [visible, setVisible] = useState(!document.hidden);
 
   const questionShownAt = useRef(0);
@@ -140,6 +151,8 @@ export default function QuizScreen({
     setMissed([]);
     setElapsedMs(0);
     setResponseTimes([]);
+    setAwards([]);
+    setRoundAward(null);
     roundSaved.current = false;
 
     try {
@@ -224,9 +237,15 @@ export default function QuizScreen({
         questions.length,
         correctCount,
         Math.round(elapsedMs),
-      ).catch(() => {
-        // The round just won't appear in the history.
-      });
+      )
+        .then((saved) => {
+          if (saved && saved.award) {
+            setRoundAward(saved.award);
+          }
+        })
+        .catch(() => {
+          // The round just won't appear in the history.
+        });
     }
   }, [phase, correctCount, questions.length, elapsedMs, mode]);
 
@@ -277,6 +296,7 @@ export default function QuizScreen({
 
       setResult(answer);
       setResponseTimes((list) => [...list, responseMs]);
+      setAwards((list) => [...list, answer.award]);
 
       if (answer.is_correct) {
         setCorrectCount((count) => count + 1);
@@ -346,6 +366,12 @@ export default function QuizScreen({
     responseTimes.length > 0
       ? responseTimes.reduce((sum, value) => sum + value, 0) / responseTimes.length
       : null;
+
+  const allAwards = roundAward ? [...awards, roundAward] : awards;
+  const earnedPoints = sumPoints(allAwards);
+  const earnedParts = sumParts(allAwards);
+  const leveledUp = allAwards.some((award) => award.leveled_up);
+  const newLevel = allAwards.length > 0 ? allAwards[allAwards.length - 1].level : 1;
 
   function buttonClasses(article: Article): string {
     const base =
@@ -528,6 +554,39 @@ export default function QuizScreen({
             </div>
           </div>
 
+          {leveledUp && (
+            <p
+              role="status"
+              className="mt-4 w-full rounded-2xl bg-accent px-4 py-3 text-center font-semibold text-accent-fg"
+            >
+              ★ Level up! You reached level {newLevel}.
+            </p>
+          )}
+
+          {earnedPoints > 0 && (
+            <section
+              aria-label="Points earned"
+              className="mt-4 w-full rounded-2xl bg-accent/10 p-4 text-left"
+            >
+              <div className="flex items-baseline justify-between">
+                <p className="text-3xl font-bold tabular-nums text-accent-text">
+                  +{formatPoints(earnedPoints)}
+                </p>
+                <p className="text-sm text-stone-500 dark:text-stone-400">points earned</p>
+              </div>
+              <ul className="mt-2 space-y-1 text-sm">
+                {POINT_SOURCES.filter((source) => (earnedParts[source] ?? 0) > 0).map((source) => (
+                  <li key={source} className="flex justify-between">
+                    <span>{SOURCE_TITLES[source]}</span>
+                    <span className="font-semibold tabular-nums">
+                      +{formatPoints(earnedParts[source] ?? 0)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {missed.length > 0 && (
             <ul className="mt-6 w-full space-y-2 text-left">
               {missed.map((word) => (
@@ -598,6 +657,23 @@ export default function QuizScreen({
                     </span>
                     <span lang="de">{result.german}</span>
                   </p>
+
+                  {result.award.points_earned > 0 && (
+                    <p className="mt-3 flex items-center gap-2 text-sm">
+                      <span className="rounded-full bg-accent/15 px-2.5 py-0.5 font-bold tabular-nums text-accent-text">
+                        +{result.award.points_earned}
+                      </span>
+                      <span className="text-stone-500 dark:text-stone-400">
+                        {describeAward(result.award)}
+                      </span>
+                    </p>
+                  )}
+
+                  {result.award.leveled_up && (
+                    <p className="mt-2 text-sm font-semibold text-accent-text">
+                      ★ Level up! You reached level {result.award.level}.
+                    </p>
+                  )}
 
                   {result.hint && (
                     <p
