@@ -135,6 +135,7 @@ def test_protected_routes_need_a_token(client):
         "/api/stats/mixups",
         "/api/stats/words/1/history",
         "/api/gamification/summary",
+        "/api/gamification/achievements",
         "/api/hints/rules",
     ):
         assert client.get(path).status_code == 401, path
@@ -731,6 +732,7 @@ def test_correct_answer_has_no_hint(client, api_words):
             "points_total": 10,
             "level": 1,
             "leveled_up": False,
+            "achievements": [FIRST_STEPS],
         },
     }
 
@@ -839,6 +841,95 @@ def test_stats_are_separate_per_user(client, api_words):
     assert client.get("/api/stats/weak-words", headers=ben).json() == []
 
 
+# ---------- achievements ----------
+
+FIRST_STEPS = {
+    "id": "first_answer",
+    "group": "answers",
+    "tier": None,
+    "name": "First steps",
+    "description": "Answer your first word.",
+}
+
+FIRST_ROUND = {
+    "id": "rounds_1",
+    "group": "rounds",
+    "tier": None,
+    "name": "First round",
+    "description": "Finish a round of 5 or more answers.",
+}
+
+PERFECT_ROUND = {
+    "id": "perfect_1",
+    "group": "rounds",
+    "tier": None,
+    "name": "Perfect round",
+    "description": "Finish a round with every answer correct.",
+}
+
+
+def get_achievements(client, headers):
+    response = client.get("/api/gamification/achievements", headers=headers)
+
+    assert response.status_code == 200
+
+    return response.json()
+
+
+def test_achievements_of_a_new_user_are_all_locked(client):
+    headers = login_headers(client)
+
+    data = get_achievements(client, headers)
+
+    assert data["unlocked"] == 0
+    assert data["total"] == len(data["achievements"])
+    assert [group["id"] for group in data["groups"]][:2] == ["answers", "mastery"]
+
+    first = data["achievements"][0]
+
+    assert first["id"] == "first_answer"
+    assert first["unlocked"] is False
+    assert first["unlocked_at"] is None
+    assert first["target"] == 1
+
+
+def test_the_first_answer_unlocks_an_achievement(client, api_words):
+    headers = login_headers(client)
+
+    award = answer(client, headers, api_words["Hund"], "der").json()["award"]
+    data = get_achievements(client, headers)
+
+    assert award["achievements"] == [FIRST_STEPS]
+    assert data["unlocked"] == 1
+
+    unlocked = [item for item in data["achievements"] if item["unlocked"]]
+
+    assert [item["id"] for item in unlocked] == ["first_answer"]
+    assert unlocked[0]["unlocked_at"].endswith("Z")
+
+
+def test_an_unlock_is_announced_once(client, api_words):
+    headers = login_headers(client)
+
+    answer(client, headers, api_words["Hund"], "der")
+    second = answer(client, headers, api_words["Katze"], "die").json()["award"]
+
+    assert second["achievements"] == []
+
+
+def test_achievements_are_separate_for_each_user(client, api_words):
+    anna = login_headers(client, "anna")
+    ben = login_headers(client, "ben_k")
+
+    answer(client, anna, api_words["Hund"], "der")
+
+    assert get_achievements(client, anna)["unlocked"] == 1
+    assert get_achievements(client, ben)["unlocked"] == 0
+    assert answer(client, ben, api_words["Hund"], "der").json()["award"]["achievements"] == [
+        FIRST_STEPS
+    ]
+
+
 # ---------- points ----------
 
 
@@ -888,6 +979,7 @@ def test_finishing_a_round_earns_a_bonus(client):
             "points_total": 10,
             "level": 1,
             "leveled_up": False,
+            "achievements": [FIRST_ROUND, PERFECT_ROUND],
         },
     }
 
