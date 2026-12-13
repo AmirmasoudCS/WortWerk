@@ -7,6 +7,7 @@ import {
   deleteAccount,
   getArticleRules,
   getForecast,
+  getGamification,
   getMixups,
   getWordHistory,
   getMe,
@@ -432,5 +433,30 @@ describe("word history request", () => {
       status: 404,
       message: "No word with ID 9.",
     });
+  });
+});
+
+describe("points", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(TOKEN_KEY, "abc");
+  });
+
+  it("loads the points summary with the session token", async () => {
+    const summary = { points: 120, level: 2, rules: [] };
+    const fetchMock = mockFetch(jsonResponse(summary));
+
+    await expect(getGamification()).resolves.toEqual(summary);
+
+    const { url, headers } = lastRequest(fetchMock);
+
+    expect(url).toBe("/api/gamification/summary");
+    expect(headers.get("Authorization")).toBe("Bearer abc");
+  });
+
+  it("reports an expired session", async () => {
+    mockFetch(jsonResponse({ detail: "Please log in again." }, 401));
+
+    await expect(getGamification()).rejects.toMatchObject({ status: 401 });
   });
 });
