@@ -72,6 +72,16 @@ class HintOut(BaseModel):
     is_exception: bool
 
 
+class AwardOut(BaseModel):
+    """What an answer or a finished round earned."""
+
+    points_earned: int
+    parts: dict[str, int]
+    points_total: int
+    level: int
+    leveled_up: bool
+
+
 class AnswerResponse(BaseModel):
     """Result of a submitted answer."""
 
@@ -79,6 +89,7 @@ class AnswerResponse(BaseModel):
     correct_article: str
     german: str
     hint: HintOut | None = None
+    award: AwardOut
 
 
 class RoundRequest(BaseModel):
