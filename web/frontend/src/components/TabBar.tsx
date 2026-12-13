@@ -1,4 +1,4 @@
-export type Tab = "practice" | "words" | "rules" | "profile";
+export type Tab = "practice" | "words" | "rules" | "awards" | "profile";
 
 type Props = {
   active: Tab;
@@ -20,6 +20,11 @@ const TABS: { id: Tab; label: string; path: string }[] = [
     id: "rules",
     label: "Rules",
     path: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z",
+  },
+  {
+    id: "awards",
+    label: "Awards",
+    path: "M7 4h10v4a5 5 0 0 1-10 0V4zM3 5h3v2.5a2 2 0 0 0 1.5 1.9A6 6 0 0 1 6 9a3 3 0 0 1-3-3V5zm18 0h-3v2.5a2 2 0 0 1-1.5 1.9A6 6 0 0 0 18 9a3 3 0 0 0 3-3V5zM11 14h2v3h3v2H8v-2h3v-3z",
   },
   {
     id: "profile",
