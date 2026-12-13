@@ -5,7 +5,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as api from "../api";
 import type { AnswerResult, Question, ReviewOverview } from "../api";
-import { makeAward, makeRoundSaved, makeUser, setVibrate } from "../test/helpers";
+import {
+  makeAchievement,
+  makeAward,
+  makeRoundSaved,
+  makeUser,
+  setVibrate,
+} from "../test/helpers";
 import QuizScreen from "./QuizScreen";
 
 vi.mock("../api", async () => {
@@ -664,6 +670,128 @@ describe("QuizScreen", () => {
       await screen.findByRole("heading", { name: "Ready?" });
 
       expect(screen.queryByRole("region", { name: "Points earned" })).toBeNull();
+    });
+  });
+
+  describe("achievements", () => {
+    const FIRST_STEPS = makeAchievement({
+      id: "first_answer",
+      tier: null,
+      name: "First steps",
+      description: "Answer your first word.",
+    });
+
+    const PERFECT = makeAchievement({
+      id: "perfect_1",
+      group: "rounds",
+      tier: null,
+      name: "Perfect round",
+      description: "Finish a round with every answer correct.",
+    });
+
+    function withAchievements(result: AnswerResult, achievements = [FIRST_STEPS]) {
+      return {
+        ...result,
+        award: makeAward({
+          points_earned: 10,
+          parts: { first_answers: 10 },
+          points_total: 10,
+          achievements,
+        }),
+      };
+    }
+
+    async function playTwoWrongAnswers(user: ReturnType<typeof userEvent.setup>) {
+      await screen.findByRole("heading", { name: "Ready?" });
+      await user.keyboard("{Enter}");
+      await user.keyboard("2");
+      await screen.findByRole("button", { name: "Continue" });
+      await user.keyboard("{Enter}");
+      await screen.findByRole("heading", { name: "Freiheit" });
+      await user.keyboard("1");
+      await screen.findByRole("button", { name: "Continue" });
+      await user.keyboard("{Enter}");
+      await screen.findByText("Round complete");
+    }
+
+    it("announces an achievement right after the answer", async () => {
+      submitAnswer.mockResolvedValue(withAchievements(correct("Hund", "der")));
+      const { user } = renderQuiz();
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard("1");
+
+      expect(await screen.findByText("Achievement unlocked: First steps")).toBeInTheDocument();
+    });
+
+    it("announces every achievement an answer unlocked", async () => {
+      submitAnswer.mockResolvedValue(
+        withAchievements(correct("Hund", "der"), [FIRST_STEPS, PERFECT]),
+      );
+      const { user } = renderQuiz();
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard("1");
+
+      expect(await screen.findByText("Achievement unlocked: First steps")).toBeInTheDocument();
+      expect(screen.getByText("Achievement unlocked: Perfect round")).toBeInTheDocument();
+    });
+
+    it("says nothing when an answer unlocked nothing", async () => {
+      submitAnswer.mockResolvedValue(correct("Hund", "der"));
+      const { user } = renderQuiz();
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard("1");
+
+      await screen.findByText("Richtig!");
+
+      expect(screen.queryByText(/Achievement unlocked/)).toBeNull();
+    });
+
+    it("lists the achievements of the round on the result screen", async () => {
+      submitAnswer
+        .mockResolvedValueOnce(withAchievements(wrong("Hund", "der")))
+        .mockResolvedValueOnce(withAchievements(wrong("Freiheit", "die"), []));
+      saveRound.mockResolvedValue(
+        makeRoundSaved({ achievements: [PERFECT] }),
+      );
+      const { user } = renderQuiz();
+
+      await playTwoWrongAnswers(user);
+
+      const box = within(await screen.findByRole("region", { name: "Achievements unlocked" }));
+
+      expect(await box.findByText("Perfect round")).toBeInTheDocument();
+      expect(box.getByText("First steps")).toBeInTheDocument();
+      expect(box.getByText("Answer your first word.")).toBeInTheDocument();
+    });
+
+    it("lists an achievement only once on the result screen", async () => {
+      submitAnswer.mockImplementation(async (wordId) =>
+        withAchievements(wordId === 1 ? wrong("Hund", "der") : wrong("Freiheit", "die")),
+      );
+      const { user } = renderQuiz();
+
+      await playTwoWrongAnswers(user);
+
+      const box = within(await screen.findByRole("region", { name: "Achievements unlocked" }));
+
+      expect(box.getAllByText("First steps")).toHaveLength(1);
+    });
+
+    it("has no achievements box when nothing was unlocked", async () => {
+      submitAnswer.mockImplementation(async (wordId) =>
+        wordId === 1 ? wrong("Hund", "der") : wrong("Freiheit", "die"),
+      );
+      const { user } = renderQuiz();
+
+      await playTwoWrongAnswers(user);
+
+      expect(screen.queryByRole("region", { name: "Achievements unlocked" })).toBeNull();
     });
   });
 });
