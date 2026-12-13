@@ -7,8 +7,10 @@ import * as api from "./api";
 import {
   makeActivity,
   makeForecast,
+  makeGamification,
   makeMixups,
   makeRounds,
+  makeRoundSaved,
   makeRule,
   makeSummary,
   makeUser,
@@ -36,6 +38,7 @@ vi.mock("./api", async () => {
     getArticleRules: vi.fn(),
     getForecast: vi.fn(),
     getMixups: vi.fn(),
+    getGamification: vi.fn(),
   };
 });
 
@@ -56,7 +59,7 @@ describe("App", () => {
     hasToken.mockReturnValue(false);
     getQuestions.mockResolvedValue([{ word_id: 1, german: "Hund", level: "A1" }]);
     getOverview.mockResolvedValue({ due: 0, new: 1, weak: 2, total: 1 });
-    vi.mocked(api.saveRound).mockResolvedValue({});
+    vi.mocked(api.saveRound).mockResolvedValue(makeRoundSaved());
     vi.mocked(api.getSummary).mockResolvedValue(makeSummary());
     vi.mocked(api.getActivity).mockResolvedValue(makeActivity());
     vi.mocked(api.getWeakWords).mockResolvedValue([
@@ -65,6 +68,7 @@ describe("App", () => {
     vi.mocked(api.getRoundHistory).mockResolvedValue(makeRounds());
     vi.mocked(api.getForecast).mockResolvedValue(makeForecast());
     vi.mocked(api.getMixups).mockResolvedValue(makeMixups());
+    vi.mocked(api.getGamification).mockResolvedValue(makeGamification());
   });
 
   it("shows the login screen when nobody is logged in", () => {
