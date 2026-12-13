@@ -22,7 +22,7 @@ from src.vocabulary.repository import (
     InvalidArticleError,
     InvalidLevelError,
 )
-from web.api.routes import auth, hints, practice, stats
+from web.api.routes import auth, gamification, hints, practice, stats
 
 
 FRONTEND_DIST = ROOT / "web" / "frontend" / "dist"
@@ -82,6 +82,11 @@ def _register_error_handlers() -> None:
 _register_error_handlers()
 
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
+app.include_router(
+    gamification.router,
+    prefix="/api/gamification",
+    tags=["gamification"],
+)
 app.include_router(hints.router, prefix="/api/hints", tags=["hints"])
 app.include_router(practice.router, prefix="/api/practice", tags=["practice"])
 app.include_router(stats.router, prefix="/api/stats", tags=["stats"])
