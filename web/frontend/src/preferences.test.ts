@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   ACCENTS,
+  UNLOCKABLE_ACCENTS,
   DEFAULT_PREFERENCES,
   applyPreferences,
   loadPreferences,
@@ -58,6 +59,33 @@ describe("loading and saving preferences", () => {
     });
 
     expect(loadPreferences()).toEqual(DEFAULT_PREFERENCES);
+  });
+
+  it("has five more colours to unlock", () => {
+    expect(UNLOCKABLE_ACCENTS.map((accent) => accent.id)).toEqual([
+      "indigo",
+      "sky",
+      "fuchsia",
+      "lime",
+      "slate",
+    ]);
+  });
+
+  it("does not repeat a free colour among the colours to unlock", () => {
+    const free = ACCENTS.map((accent) => accent.id);
+
+    for (const accent of UNLOCKABLE_ACCENTS) {
+      expect(free).not.toContain(accent.id);
+    }
+  });
+
+  it("remembers a colour that was unlocked", () => {
+    localStorage.setItem(
+      "wortwerk_preferences",
+      JSON.stringify({ mode: "dark", accent: "indigo", vibrate: true }),
+    );
+
+    expect(loadPreferences().accent).toBe("indigo");
   });
 
   it("offers the accent colours the stylesheet defines", () => {
