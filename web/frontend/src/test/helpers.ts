@@ -10,6 +10,8 @@ import type {
   Achievement,
   AchievementsData,
   Award,
+  Cosmetic,
+  CosmeticsData,
   Forecast,
   GamificationSummary,
   Mixups,
@@ -206,6 +208,43 @@ export function makeAward(overrides: Partial<Award> = {}): Award {
     level: 1,
     leveled_up: false,
     achievements: [],
+    cosmetics: [],
+    ...overrides,
+  };
+}
+
+export function makeCosmetic(overrides: Partial<Cosmetic> = {}): Cosmetic {
+  return {
+    id: "wortsammler",
+    type: "title",
+    name: "Wortsammler",
+    detail: "Word collector",
+    icon: null,
+    unlocked: false,
+    hint: "Reach level 5",
+    ...overrides,
+  };
+}
+
+export function makeCosmetics(overrides: Partial<CosmeticsData> = {}): CosmeticsData {
+  return {
+    items: [
+      makeCosmetic({ id: "neuling", name: "Neuling", detail: "Beginner", unlocked: true, hint: "Reach level 1" }),
+      makeCosmetic({ id: "lehrling", name: "Lehrling", detail: "Apprentice", unlocked: true, hint: "Reach level 3" }),
+      makeCosmetic(),
+      makeCosmetic({ id: "emblem_feather", type: "emblem", name: "Feather", detail: null, icon: "feather", unlocked: true, hint: "Unlock the achievement “First steps”" }),
+      makeCosmetic({ id: "emblem_crown", type: "emblem", name: "Crown", detail: null, icon: "crown", hint: "Unlock the achievement “Wortmeister”" }),
+      makeCosmetic({ id: "dawn", type: "banner", name: "Dawn", detail: null, unlocked: true, hint: "Reach level 1" }),
+      makeCosmetic({ id: "meadow", type: "banner", name: "Meadow", detail: null, hint: "Reach level 4" }),
+      makeCosmetic({ id: "indigo", type: "accent", name: "Indigo", detail: null, unlocked: true, hint: "Reach level 6" }),
+      makeCosmetic({ id: "sky", type: "accent", name: "Sky", detail: null, hint: "Unlock the achievement “Warm-up”" }),
+    ],
+    equipped: { title: null, emblem: null, banner: null },
+    active: {
+      title: { id: "lehrling", type: "title", name: "Lehrling", detail: "Apprentice", icon: null },
+      emblem: null,
+      banner: { id: "dawn", type: "banner", name: "Dawn", detail: null, icon: null },
+    },
     ...overrides,
   };
 }
