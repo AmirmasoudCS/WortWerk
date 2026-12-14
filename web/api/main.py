@@ -10,6 +10,10 @@ from src.progress.repository import (
     InvalidRoundError,
     WordNotFoundError,
 )
+from src.gamification.repository import (
+    CosmeticLockedError,
+    UnknownCosmeticError,
+)
 from src.users.rate_limit import TooManyAttemptsError
 from src.users.repository import (
     DuplicateUserError,
@@ -38,6 +42,8 @@ ERROR_STATUS_CODES = {
     InvalidLevelError: 422,
     InvalidRoundError: 422,
     WordNotFoundError: 404,
+    UnknownCosmeticError: 422,
+    CosmeticLockedError: 403,
 }
 
 
