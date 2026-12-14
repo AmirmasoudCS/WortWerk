@@ -7,7 +7,12 @@ export type Accent =
   | "yellow"
   | "green"
   | "orange"
-  | "teal";
+  | "teal"
+  | "indigo"
+  | "sky"
+  | "fuchsia"
+  | "lime"
+  | "slate";
 
 export type Preferences = {
   mode: ThemeMode;
@@ -32,6 +37,17 @@ export const ACCENTS: { id: Accent; label: string; color: string }[] = [
   { id: "teal", label: "Teal", color: "#0f766e" },
 ];
 
+// Colours that are unlocked with levels and achievements (see the server).
+export const UNLOCKABLE_ACCENTS: { id: Accent; label: string; color: string }[] = [
+  { id: "indigo", label: "Indigo", color: "#4338ca" },
+  { id: "sky", label: "Sky", color: "#0369a1" },
+  { id: "fuchsia", label: "Fuchsia", color: "#a21caf" },
+  { id: "lime", label: "Lime", color: "#4d7c0f" },
+  { id: "slate", label: "Slate", color: "#475569" },
+];
+
+const ALL_ACCENTS = [...ACCENTS, ...UNLOCKABLE_ACCENTS];
+
 export const DEFAULT_PREFERENCES: Preferences = {
   mode: "system",
   accent: "blue",
@@ -54,7 +70,7 @@ export function loadPreferences(): Preferences {
       mode: THEME_MODES.some((mode) => mode.id === data.mode)
         ? data.mode
         : DEFAULT_PREFERENCES.mode,
-      accent: ACCENTS.some((accent) => accent.id === data.accent)
+      accent: ALL_ACCENTS.some((accent) => accent.id === data.accent)
         ? data.accent
         : DEFAULT_PREFERENCES.accent,
       vibrate:
