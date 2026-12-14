@@ -8,18 +8,27 @@ function medalOf(element: HTMLElement): HTMLElement {
 }
 
 describe("Medal", () => {
-  it("shows the symbol of its group and hides itself from screen readers", () => {
+  it("shows the icon of its group and hides itself from screen readers", () => {
     const { container } = render(<Medal group="mastery" tier="gold" />);
     const medal = medalOf(container);
 
-    expect(medal).toHaveTextContent(GROUP_ICONS.mastery);
+    expect(medal.querySelector("svg")).toHaveAttribute("data-icon", GROUP_ICONS.mastery);
     expect(medal).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("has an icon for every group of achievements", () => {
+    for (const [group, icon] of Object.entries(GROUP_ICONS)) {
+      const { container, unmount } = render(<Medal group={group} tier={null} />);
+
+      expect(container.querySelector("svg")).toHaveAttribute("data-icon", icon);
+      unmount();
+    }
   });
 
   it("has a star for a group it does not know", () => {
     const { container } = render(<Medal group="something-new" tier={null} />);
 
-    expect(medalOf(container)).toHaveTextContent("★");
+    expect(container.querySelector("svg")).toHaveAttribute("data-icon", "star");
   });
 
   it("colours the medal by tier", () => {
@@ -35,7 +44,7 @@ describe("Medal", () => {
   it("is grey when the achievement is still locked", () => {
     const { container } = render(<Medal group="answers" tier="gold" locked />);
 
-    expect(medalOf(container).className).toContain("grayscale");
+    expect(medalOf(container).className).toContain("bg-stone-200");
     expect(medalOf(container).className).not.toContain("from-yellow-300");
   });
 
@@ -43,5 +52,6 @@ describe("Medal", () => {
     const { container } = render(<Medal group="answers" tier={null} size="xs" />);
 
     expect(medalOf(container).className).toContain("h-8");
+    expect(container.querySelector("svg")).toHaveClass("h-4");
   });
 });
