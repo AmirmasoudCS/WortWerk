@@ -4,7 +4,6 @@ from src.gamification.levels import level_for_points
 from src.gamification.rules import MIN_ROUND_ANSWERS
 
 ACCURACY_WINDOW = 50
-MIN_LEVEL_WORDS = 10
 
 GROUPS = [
     {"id": "answers", "title": "Answers"},
@@ -63,7 +62,7 @@ ACHIEVEMENTS = [
         "vocabulary",
         None,
         "A1 master",
-        f"Master every A1 word (at least {MIN_LEVEL_WORDS} words).",
+        "Master every A1 word.",
         level="A1",
     ),
     _achievement(
@@ -71,7 +70,7 @@ ACHIEVEMENTS = [
         "vocabulary",
         None,
         "A2 master",
-        f"Master every A2 word (at least {MIN_LEVEL_WORDS} words).",
+        "Master every A2 word.",
         level="A2",
     ),
     _achievement(
@@ -79,7 +78,7 @@ ACHIEVEMENTS = [
         "vocabulary",
         None,
         "B1 master",
-        f"Master every B1 word (at least {MIN_LEVEL_WORDS} words).",
+        "Master every B1 word.",
         level="B1",
     ),
     _achievement(
@@ -262,8 +261,8 @@ def evaluate(snapshot: dict) -> dict[str, dict]:
         if achievement["level"]:
             total = snapshot["words_in_level"].get(achievement["level"], 0)
             value = snapshot["mastered_in_level"].get(achievement["level"], 0)
-            target = max(total, MIN_LEVEL_WORDS)
-            reached = total >= MIN_LEVEL_WORDS and value >= total
+            target = max(total, 1)
+            reached = total >= 1 and value >= total
         else:
             value = snapshot[achievement["metric"]]
             target = achievement["target"]
