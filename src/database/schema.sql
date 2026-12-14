@@ -65,3 +65,11 @@ CREATE TABLE IF NOT EXISTS user_achievements (
 
     PRIMARY KEY (user_id, achievement_id)
 );
+
+CREATE TABLE IF NOT EXISTS user_cosmetics (
+    user_id INTEGER PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+
+    title_id TEXT,
+    emblem_id TEXT,
+    banner_id TEXT
+);
