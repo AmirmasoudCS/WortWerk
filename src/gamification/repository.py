@@ -6,9 +6,28 @@ from src.gamification.achievements import (
     build_snapshot,
     evaluate,
 )
+from src.gamification.cosmetics import (
+    COSMETICS,
+    COSMETICS_BY_ID,
+    brief as cosmetic_brief,
+    describe_items,
+    resolve_active,
+    unlocked_cosmetics,
+)
 from src.gamification.levels import level_for_points, level_progress
 from src.gamification.points import replay_points
 from src.gamification.rules import POINT_RULES
+
+
+EQUIPPABLE = ("title", "emblem", "banner")
+
+
+class UnknownCosmeticError(Exception):
+    """Raised when a cosmetic does not exist or is of the wrong kind."""
+
+
+class CosmeticLockedError(Exception):
+    """Raised when a cosmetic is not unlocked yet."""
 
 
 class GamificationRepository:
@@ -62,6 +81,12 @@ class GamificationRepository:
         latest = replay["answers"][-1] if replay["answers"] else None
         award = self._award(replay["total"], latest)
         award["achievements"] = self._announce(user_id, results, before)
+        award["cosmetics"] = self._new_cosmetics(
+            user_id,
+            replay["total"],
+            award["points_earned"],
+            award["achievements"],
+        )
 
         return award
 
@@ -75,8 +100,63 @@ class GamificationRepository:
         latest = replay["rounds"][-1] if replay["rounds"] else None
         award = self._award(replay["total"], latest)
         award["achievements"] = self._announce(user_id, results, before)
+        award["cosmetics"] = self._new_cosmetics(
+            user_id,
+            replay["total"],
+            award["points_earned"],
+            award["achievements"],
+        )
 
         return award
+
+    def get_cosmetics(self, user_id: int) -> dict:
+        """Return the whole collection, what is chosen and what is shown."""
+
+        unlocked = self._unlocked_cosmetics(user_id)
+        equipped = self._equipped(user_id)
+
+        return {
+            "items": describe_items(unlocked),
+            "equipped": equipped,
+            "active": resolve_active(equipped, unlocked),
+        }
+
+    def set_cosmetics(self, user_id: int, changes: dict) -> dict:
+        """Choose a title, emblem and/or banner (None clears the choice).
+
+        Everything is checked before anything is saved.
+        """
+
+        unlocked = self._unlocked_cosmetics(user_id)
+        equipped = self._equipped(user_id)
+
+        for kind, cosmetic_id in changes.items():
+            if kind not in EQUIPPABLE:
+                raise UnknownCosmeticError(
+                    f"Only a title, emblem or banner can be chosen, not a {kind}."
+                )
+
+            if cosmetic_id is not None:
+                cosmetic = COSMETICS_BY_ID.get(cosmetic_id)
+
+                if cosmetic is None or cosmetic["type"] != kind:
+                    raise UnknownCosmeticError(f"There is no {kind} called {cosmetic_id}.")
+
+                if cosmetic_id not in unlocked:
+                    raise CosmeticLockedError(f"{cosmetic['name']} is not unlocked yet.")
+
+            equipped[kind] = cosmetic_id
+
+        self.db.execute(
+            """
+            INSERT OR REPLACE INTO user_cosmetics
+                (user_id, title_id, emblem_id, banner_id)
+            VALUES (?, ?, ?, ?)
+            """,
+            (user_id, equipped["title"], equipped["emblem"], equipped["banner"]),
+        )
+
+        return self.get_cosmetics(user_id)
 
     def get_achievements(self, user_id: int) -> dict:
         """Return every achievement with the user's progress on it.
@@ -151,16 +231,82 @@ class GamificationRepository:
 
         return replay, evaluate(snapshot)
 
-    def _store(self, user_id: int, results: dict) -> set[str]:
-        """Save the achievements that are reached; return the new ones."""
+    def _stored_ids(self, user_id: int) -> set[str]:
+        """Return the ids of the achievements the user has unlocked."""
 
-        stored = {
+        return {
             row["achievement_id"]
             for row in self.db.fetch_all(
                 "SELECT achievement_id FROM user_achievements WHERE user_id = ?",
                 (user_id,),
             )
         }
+
+    def _unlocked_cosmetics(self, user_id: int) -> set[str]:
+        """Return the cosmetics the user's level and achievements unlock.
+
+        The achievements are saved first, like when the list is opened.
+        """
+
+        attempts, rounds, words = self._load(user_id)
+        replay, results = self._evaluate(attempts, rounds, words)
+
+        self._store(user_id, results)
+
+        return unlocked_cosmetics(
+            level_for_points(replay["total"]),
+            self._stored_ids(user_id),
+        )
+
+    def _equipped(self, user_id: int) -> dict:
+        """Return what the user has chosen (None means nothing chosen)."""
+
+        row = self.db.fetch_one(
+            """
+            SELECT title_id, emblem_id, banner_id
+            FROM user_cosmetics
+            WHERE user_id = ?
+            """,
+            (user_id,),
+        )
+
+        if row is None:
+            return {"title": None, "emblem": None, "banner": None}
+
+        return {
+            "title": row["title_id"],
+            "emblem": row["emblem_id"],
+            "banner": row["banner_id"],
+        }
+
+    def _new_cosmetics(
+        self,
+        user_id: int,
+        total: int,
+        earned: int,
+        announced: list[dict],
+    ) -> list[dict]:
+        """Return the cosmetics that the latest answer or round unlocked."""
+
+        stored = self._stored_ids(user_id)
+        announced_ids = {achievement["id"] for achievement in announced}
+
+        before = unlocked_cosmetics(
+            level_for_points(total - earned),
+            stored - announced_ids,
+        )
+        after = unlocked_cosmetics(level_for_points(total), stored)
+
+        return [
+            cosmetic_brief(cosmetic)
+            for cosmetic in COSMETICS
+            if cosmetic["id"] in after - before
+        ]
+
+    def _store(self, user_id: int, results: dict) -> set[str]:
+        """Save the achievements that are reached; return the new ones."""
+
+        stored = self._stored_ids(user_id)
 
         new = {
             achievement_id
