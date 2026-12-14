@@ -51,6 +51,21 @@ html.dark[data-accent="orange"] { --accent-text: #fb923c; }
 html[data-accent="teal"] { --accent: #0f766e; --accent-text: #0f766e; }
 html.dark[data-accent="teal"] { --accent-text: #2dd4bf; }
 
+html[data-accent="indigo"] { --accent: #4338ca; --accent-text: #4338ca; }
+html.dark[data-accent="indigo"] { --accent-text: #818cf8; }
+
+html[data-accent="sky"] { --accent: #0369a1; --accent-text: #0369a1; }
+html.dark[data-accent="sky"] { --accent-text: #38bdf8; }
+
+html[data-accent="fuchsia"] { --accent: #a21caf; --accent-text: #a21caf; }
+html.dark[data-accent="fuchsia"] { --accent-text: #e879f9; }
+
+html[data-accent="lime"] { --accent: #4d7c0f; --accent-text: #4d7c0f; }
+html.dark[data-accent="lime"] { --accent-text: #a3e635; }
+
+html[data-accent="slate"] { --accent: #475569; --accent-text: #475569; }
+html.dark[data-accent="slate"] { --accent-text: #94a3b8; }
+
 html,
 body,
 #root {
