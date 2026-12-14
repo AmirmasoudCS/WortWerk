@@ -2,11 +2,23 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_PREFERENCES } from "../preferences";
-import { makeCosmetics } from "../test/helpers";
+import { DEFAULT_PREFERENCES, UNLOCKABLE_ACCENTS } from "../preferences";
+import { makeCosmetic, makeCosmetics } from "../test/helpers";
 import AppearanceSettings from "./AppearanceSettings";
 
 const ACCENT_ITEMS = makeCosmetics().items.filter((item) => item.type === "accent");
+
+// All five colours, as the server lists them once everything is unlocked.
+const ALL_UNLOCKED = UNLOCKABLE_ACCENTS.map((accent) =>
+  makeCosmetic({
+    id: accent.id,
+    type: "accent",
+    name: accent.label,
+    detail: null,
+    unlocked: true,
+    hint: "Unlocked",
+  }),
+);
 
 function renderSettings(unlockable = ACCENT_ITEMS, onChange = vi.fn()) {
   const user = userEvent.setup();
@@ -71,8 +83,12 @@ describe("AppearanceSettings colours", () => {
   });
 
   it("has no list of locked colours when everything is unlocked", () => {
-    renderSettings(ACCENT_ITEMS.map((item) => ({ ...item, unlocked: true })));
+    renderSettings(ALL_UNLOCKED);
 
     expect(screen.queryByRole("list", { name: "Locked colours" })).toBeNull();
+
+    for (const accent of UNLOCKABLE_ACCENTS) {
+      expect(screen.getByRole("button", { name: accent.label })).toBeEnabled();
+    }
   });
 });
