@@ -28,7 +28,9 @@ import {
   sumPoints,
 } from "../gamification";
 import type { RoundSettings } from "../settings";
+import Icon from "../components/Icon";
 import Medal from "../components/Medal";
+import { collectCosmetics, describeNewCosmetic } from "../cosmetics";
 import { ARTICLE_STYLES } from "../theme";
 
 const AUTO_ADVANCE_MS = 900;
@@ -375,6 +377,7 @@ export default function QuizScreen({
   const leveledUp = allAwards.some((award) => award.leveled_up);
   const newLevel = allAwards.length > 0 ? allAwards[allAwards.length - 1].level : 1;
   const unlockedAchievements = collectAchievements(allAwards);
+  const newCosmetics = collectCosmetics(allAwards);
 
   function buttonClasses(article: Article): string {
     const base =
@@ -590,6 +593,25 @@ export default function QuizScreen({
             </section>
           )}
 
+          {newCosmetics.length > 0 && (
+            <section
+              aria-label="New in your collection"
+              className="mt-4 w-full rounded-2xl border border-stone-200 p-4 text-left dark:border-stone-800"
+            >
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                New in your collection
+              </h3>
+              <ul className="mt-3 space-y-2">
+                {newCosmetics.map((cosmetic) => (
+                  <li key={cosmetic.id} className="flex items-center gap-2">
+                    <Icon name="sparkles" className="h-4 w-4 shrink-0 text-accent-text" />
+                    <span>{describeNewCosmetic(cosmetic)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {earnedPoints > 0 && (
             <section
               aria-label="Points earned"
@@ -709,6 +731,16 @@ export default function QuizScreen({
                     >
                       <Medal group={achievement.group} tier={achievement.tier} size="xs" />
                       <span>Achievement unlocked: {achievement.name}</span>
+                    </p>
+                  ))}
+
+                  {result.award.cosmetics.map((cosmetic) => (
+                    <p
+                      key={cosmetic.id}
+                      className="mt-2 flex items-center gap-2 text-sm font-semibold"
+                    >
+                      <Icon name="sparkles" className="h-4 w-4 shrink-0 text-accent-text" />
+                      <span>{describeNewCosmetic(cosmetic)}</span>
                     </p>
                   ))}
 
