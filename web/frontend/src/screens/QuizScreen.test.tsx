@@ -8,6 +8,7 @@ import type { AnswerResult, Question, ReviewOverview } from "../api";
 import {
   makeAchievement,
   makeAward,
+  makeCosmetic,
   makeRoundSaved,
   makeUser,
   setVibrate,
@@ -792,6 +793,87 @@ describe("QuizScreen", () => {
       await playTwoWrongAnswers(user);
 
       expect(screen.queryByRole("region", { name: "Achievements unlocked" })).toBeNull();
+    });
+  });
+
+  describe("collection", () => {
+    const TITLE = makeCosmetic();
+    const EMBLEM = makeCosmetic({
+      id: "emblem_feather",
+      type: "emblem",
+      name: "Feather",
+      detail: null,
+      icon: "feather",
+    });
+
+    async function playTwoWrongAnswers(user: ReturnType<typeof userEvent.setup>) {
+      await screen.findByRole("heading", { name: "Ready?" });
+      await user.keyboard("{Enter}");
+      await user.keyboard("2");
+      await screen.findByRole("button", { name: "Continue" });
+      await user.keyboard("{Enter}");
+      await screen.findByRole("heading", { name: "Freiheit" });
+      await user.keyboard("1");
+      await screen.findByRole("button", { name: "Continue" });
+      await user.keyboard("{Enter}");
+      await screen.findByText("Round complete");
+    }
+
+    function answerWithCosmetics(cosmetics = [EMBLEM]) {
+      submitAnswer.mockImplementation(async (wordId) => ({
+        ...(wordId === 1 ? wrong("Hund", "der") : wrong("Freiheit", "die")),
+        award: makeAward({ cosmetics }),
+      }));
+    }
+
+    it("announces something new right after the answer", async () => {
+      submitAnswer.mockResolvedValue({
+        ...correct("Hund", "der"),
+        award: makeAward({ cosmetics: [EMBLEM, TITLE] }),
+      });
+      const { user } = renderQuiz();
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard("1");
+
+      expect(await screen.findByText("New emblem unlocked: Feather")).toBeInTheDocument();
+      expect(screen.getByText("New title unlocked: Wortsammler")).toBeInTheDocument();
+    });
+
+    it("says nothing when nothing new was unlocked", async () => {
+      submitAnswer.mockResolvedValue(correct("Hund", "der"));
+      const { user } = renderQuiz();
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard("1");
+
+      await screen.findByText("Richtig!");
+
+      expect(screen.queryByText(/unlocked:/)).toBeNull();
+    });
+
+    it("lists what is new on the result screen, each thing once", async () => {
+      answerWithCosmetics();
+      saveRound.mockResolvedValue(makeRoundSaved({ cosmetics: [TITLE] }));
+      const { user } = renderQuiz();
+
+      await playTwoWrongAnswers(user);
+
+      const box = within(await screen.findByRole("region", { name: "New in your collection" }));
+
+      expect(await box.findByText("New title unlocked: Wortsammler")).toBeInTheDocument();
+      expect(box.getAllByText("New emblem unlocked: Feather")).toHaveLength(1);
+    });
+
+    it("has no collection box when nothing new was unlocked", async () => {
+      answerWithCosmetics([]);
+      const { user } = renderQuiz();
+
+      await playTwoWrongAnswers(user);
+
+      expect(screen.queryByRole("region", { name: "New in your collection" })).toBeNull();
     });
   });
 });
