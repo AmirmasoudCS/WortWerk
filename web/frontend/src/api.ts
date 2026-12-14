@@ -41,6 +41,40 @@ export type UnlockedAchievement = {
   description: string;
 };
 
+export type CosmeticType = "title" | "emblem" | "banner" | "accent";
+
+/** A title, emblem, banner or colour. */
+export type CosmeticBrief = {
+  id: string;
+  type: CosmeticType;
+  name: string;
+  detail: string | null;
+  icon: string | null;
+};
+
+export type Cosmetic = CosmeticBrief & {
+  unlocked: boolean;
+  hint: string;
+};
+
+export type EquippedCosmetics = {
+  title: string | null;
+  emblem: string | null;
+  banner: string | null;
+};
+
+export type ActiveCosmetics = {
+  title: CosmeticBrief | null;
+  emblem: CosmeticBrief | null;
+  banner: CosmeticBrief;
+};
+
+export type CosmeticsData = {
+  items: Cosmetic[];
+  equipped: EquippedCosmetics;
+  active: ActiveCosmetics;
+};
+
 export type Award = {
   points_earned: number;
   parts: PointParts;
@@ -48,6 +82,7 @@ export type Award = {
   level: number;
   leveled_up: boolean;
   achievements: UnlockedAchievement[];
+  cosmetics: CosmeticBrief[];
 };
 
 export type Achievement = UnlockedAchievement & {
@@ -69,6 +104,20 @@ export type AchievementsData = {
   total: number;
   achievements: Achievement[];
 };
+
+export function getCosmetics(): Promise<CosmeticsData> {
+  return request<CosmeticsData>("/gamification/cosmetics");
+}
+
+/** Chooses a title, emblem and/or banner; null clears a choice. */
+export function saveCosmetics(
+  changes: Partial<EquippedCosmetics>,
+): Promise<CosmeticsData> {
+  return request<CosmeticsData>("/gamification/cosmetics", {
+    method: "PUT",
+    body: JSON.stringify(changes),
+  });
+}
 
 export function getAchievements(): Promise<AchievementsData> {
   return request<AchievementsData>("/gamification/achievements");
