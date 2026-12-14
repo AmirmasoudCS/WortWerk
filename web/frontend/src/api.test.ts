@@ -7,9 +7,11 @@ import {
   deleteAccount,
   getArticleRules,
   getAchievements,
+  getCosmetics,
   getForecast,
   getGamification,
   getMixups,
+  saveCosmetics,
   getWordHistory,
   getMe,
   getWordList,
@@ -484,5 +486,54 @@ describe("achievements request", () => {
     mockFetch(jsonResponse({ detail: "Please log in again." }, 401));
 
     await expect(getAchievements()).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe("cosmetics requests", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(TOKEN_KEY, "abc");
+  });
+
+  it("loads the collection with the session token", async () => {
+    const data = { items: [], equipped: { title: null, emblem: null, banner: null } };
+    const fetchMock = mockFetch(jsonResponse(data));
+
+    await expect(getCosmetics()).resolves.toEqual(data);
+
+    const { url, headers } = lastRequest(fetchMock);
+
+    expect(url).toBe("/api/gamification/cosmetics");
+    expect(headers.get("Authorization")).toBe("Bearer abc");
+  });
+
+  it("sends only what is chosen", async () => {
+    const fetchMock = mockFetch(jsonResponse({ items: [] }));
+
+    await saveCosmetics({ emblem: "emblem_feather" });
+
+    const { url, init, headers } = lastRequest(fetchMock);
+
+    expect(url).toBe("/api/gamification/cosmetics");
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body as string)).toEqual({ emblem: "emblem_feather" });
+    expect(headers.get("Authorization")).toBe("Bearer abc");
+  });
+
+  it("can clear a choice", async () => {
+    const fetchMock = mockFetch(jsonResponse({ items: [] }));
+
+    await saveCosmetics({ title: null });
+
+    expect(JSON.parse(lastRequest(fetchMock).init.body as string)).toEqual({ title: null });
+  });
+
+  it("reports a cosmetic that is still locked", async () => {
+    mockFetch(jsonResponse({ detail: "Crown is not unlocked yet." }, 403));
+
+    await expect(saveCosmetics({ emblem: "emblem_crown" })).rejects.toMatchObject({
+      status: 403,
+      message: "Crown is not unlocked yet.",
+    });
   });
 });
