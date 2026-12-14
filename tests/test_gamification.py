@@ -1,3 +1,6 @@
+import pytest
+
+from src.gamification.repository import CosmeticLockedError, UnknownCosmeticError
 from tests.helpers import add_attempt, timestamp_ago
 
 
@@ -295,3 +298,171 @@ def test_deleting_a_user_deletes_their_achievements(
     users.delete_user(user, "geheim123")
 
     assert db.fetch_all("SELECT * FROM user_achievements") == []
+
+
+def test_cosmetics_of_a_new_user(gamification, user_id):
+    data = gamification.get_cosmetics(user_id)
+
+    assert data["equipped"] == {"title": None, "emblem": None, "banner": None}
+    assert data["active"]["title"]["id"] == "neuling"
+    assert data["active"]["emblem"] is None
+    assert data["active"]["banner"]["id"] == "dawn"
+
+    unlocked = {item["id"] for item in data["items"] if item["unlocked"]}
+
+    assert unlocked == {"neuling", "dawn"}
+
+
+def test_an_achievement_unlocks_its_emblem(progress, gamification, words, user_id):
+    progress.record_attempt(user_id, words["Hund"], "der")
+
+    unlocked = {
+        item["id"] for item in gamification.get_cosmetics(user_id)["items"] if item["unlocked"]
+    }
+
+    assert "emblem_feather" in unlocked
+
+
+def test_a_cosmetic_can_be_chosen(progress, gamification, words, user_id):
+    progress.record_attempt(user_id, words["Hund"], "der")
+
+    data = gamification.set_cosmetics(user_id, {"emblem": "emblem_feather"})
+
+    assert data["equipped"]["emblem"] == "emblem_feather"
+    assert data["active"]["emblem"]["icon"] == "feather"
+    assert gamification.get_cosmetics(user_id)["equipped"]["emblem"] == "emblem_feather"
+
+
+def test_choosing_one_thing_keeps_the_others(progress, gamification, words, user_id):
+    progress.record_attempt(user_id, words["Hund"], "der")
+
+    gamification.set_cosmetics(user_id, {"emblem": "emblem_feather"})
+    data = gamification.set_cosmetics(user_id, {"title": "neuling"})
+
+    assert data["equipped"] == {"title": "neuling", "emblem": "emblem_feather", "banner": None}
+
+
+def test_a_choice_can_be_cleared(progress, gamification, words, user_id):
+    progress.record_attempt(user_id, words["Hund"], "der")
+    gamification.set_cosmetics(user_id, {"emblem": "emblem_feather"})
+
+    data = gamification.set_cosmetics(user_id, {"emblem": None})
+
+    assert data["equipped"]["emblem"] is None
+    assert data["active"]["emblem"] is None
+
+
+def test_a_locked_cosmetic_cannot_be_chosen(gamification, user_id):
+    with pytest.raises(CosmeticLockedError):
+        gamification.set_cosmetics(user_id, {"emblem": "emblem_crown"})
+
+    assert gamification.get_cosmetics(user_id)["equipped"]["emblem"] is None
+
+
+def test_an_unknown_or_wrong_kind_of_cosmetic_cannot_be_chosen(gamification, user_id):
+    with pytest.raises(UnknownCosmeticError):
+        gamification.set_cosmetics(user_id, {"emblem": "nope"})
+
+    with pytest.raises(UnknownCosmeticError):
+        gamification.set_cosmetics(user_id, {"title": "dawn"})
+
+    with pytest.raises(UnknownCosmeticError):
+        gamification.set_cosmetics(user_id, {"accent": "indigo"})
+
+
+def test_nothing_is_saved_when_one_choice_is_not_allowed(
+    progress,
+    gamification,
+    words,
+    user_id,
+):
+    progress.record_attempt(user_id, words["Hund"], "der")
+
+    with pytest.raises(CosmeticLockedError):
+        gamification.set_cosmetics(
+            user_id,
+            {"emblem": "emblem_feather", "title": "sprachmeister"},
+        )
+
+    assert gamification.get_cosmetics(user_id)["equipped"] == {
+        "title": None,
+        "emblem": None,
+        "banner": None,
+    }
+
+
+def test_choices_are_separate_for_each_user(
+    progress,
+    gamification,
+    words,
+    user_id,
+    other_user_id,
+):
+    progress.record_attempt(user_id, words["Hund"], "der")
+    gamification.set_cosmetics(user_id, {"emblem": "emblem_feather"})
+
+    assert gamification.get_cosmetics(other_user_id)["equipped"]["emblem"] is None
+
+    with pytest.raises(CosmeticLockedError):
+        gamification.set_cosmetics(other_user_id, {"emblem": "emblem_feather"})
+
+
+def test_a_new_emblem_is_announced_with_the_achievement(
+    progress,
+    gamification,
+    words,
+    user_id,
+):
+    progress.record_attempt(user_id, words["Hund"], "der")
+
+    award = gamification.award_answer(user_id)
+
+    assert [item["id"] for item in award["cosmetics"]] == ["emblem_feather"]
+    assert award["cosmetics"][0]["type"] == "emblem"
+    assert award["cosmetics"][0]["name"] == "Feather"
+
+
+def test_nothing_is_announced_for_what_was_free_from_the_start(
+    progress,
+    gamification,
+    words,
+    user_id,
+):
+    progress.record_attempt(user_id, words["Hund"], "der")
+
+    announced = {item["id"] for item in gamification.award_answer(user_id)["cosmetics"]}
+
+    assert "neuling" not in announced
+    assert "dawn" not in announced
+
+
+def test_reaching_a_level_announces_its_title(progress, gamification, user_id):
+    for _ in range(29):
+        progress.record_round(user_id, "regular", 10, 10, 1000)
+
+    progress.record_round(user_id, "regular", 10, 10, 1000)
+
+    award = gamification.award_round(user_id)
+
+    assert award["level"] == 3
+    assert [item["id"] for item in award["cosmetics"]] == ["lehrling"]
+
+
+def test_older_cosmetics_are_not_announced_again(progress, gamification, user_id):
+    for _ in range(30):
+        progress.record_round(user_id, "regular", 10, 10, 1000)
+
+    gamification.get_cosmetics(user_id)
+    progress.record_round(user_id, "regular", 10, 10, 1000)
+
+    assert gamification.award_round(user_id)["cosmetics"] == []
+
+
+def test_deleting_a_user_deletes_their_choices(db, users, progress, gamification, words):
+    user = users.create_user("kim_x", "geheim123")
+
+    progress.record_attempt(user, words["Hund"], "der")
+    gamification.set_cosmetics(user, {"emblem": "emblem_feather"})
+    users.delete_user(user, "geheim123")
+
+    assert db.fetch_all("SELECT * FROM user_cosmetics") == []
