@@ -5,7 +5,6 @@ from src.gamification.achievements import (
     ACCURACY_WINDOW,
     ACHIEVEMENTS,
     GROUPS,
-    MIN_LEVEL_WORDS,
     best_accuracy,
     brief,
     build_snapshot,
@@ -245,14 +244,11 @@ def test_level_achievements_follow_the_level():
     assert "level_5" in unlocked_ids(snapshot_with(level=5))
 
 
-def test_a_vocabulary_level_needs_enough_words():
-    few = snapshot_with(
-        words_in_level={"A1": MIN_LEVEL_WORDS - 1},
-        mastered_in_level={"A1": MIN_LEVEL_WORDS - 1},
-    )
+def test_a_small_vocabulary_level_can_be_completed():
+    small = snapshot_with(words_in_level={"A1": 3}, mastered_in_level={"A1": 3})
 
-    assert "vocab_a1" not in unlocked_ids(few)
-    assert evaluate(few)["vocab_a1"]["target"] == MIN_LEVEL_WORDS
+    assert "vocab_a1" in unlocked_ids(small)
+    assert evaluate(small)["vocab_a1"]["target"] == 3
 
 
 def test_a_vocabulary_level_needs_every_word_mastered():
@@ -266,7 +262,20 @@ def test_a_vocabulary_level_needs_every_word_mastered():
 
 
 def test_a_vocabulary_level_without_words_stays_locked():
-    assert "vocab_b1" not in unlocked_ids(snapshot_with(words_in_level={}, mastered_in_level={}))
+    snapshot = snapshot_with(words_in_level={}, mastered_in_level={})
+
+    assert "vocab_b1" not in unlocked_ids(snapshot)
+    assert evaluate(snapshot)["vocab_b1"]["target"] == 1
+
+
+def test_the_vocabulary_descriptions_have_no_minimum():
+    descriptions = {
+        achievement["id"]: achievement["description"] for achievement in ACHIEVEMENTS
+    }
+
+    assert descriptions["vocab_a1"] == "Master every A1 word."
+    assert "at least" not in descriptions["vocab_a2"]
+    assert "at least" not in descriptions["vocab_b1"]
 
 
 def test_more_history_never_takes_an_unlock_away():
