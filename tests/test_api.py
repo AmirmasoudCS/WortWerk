@@ -136,6 +136,7 @@ def test_protected_routes_need_a_token(client):
         "/api/stats/words/1/history",
         "/api/gamification/summary",
         "/api/gamification/achievements",
+        "/api/gamification/cosmetics",
         "/api/hints/rules",
     ):
         assert client.get(path).status_code == 401, path
@@ -733,6 +734,7 @@ def test_correct_answer_has_no_hint(client, api_words):
             "level": 1,
             "leveled_up": False,
             "achievements": [FIRST_STEPS],
+            "cosmetics": [EMBLEM_FEATHER],
         },
     }
 
@@ -839,6 +841,118 @@ def test_stats_are_separate_per_user(client, api_words):
 
     assert client.get("/api/stats/summary", headers=ben).json()["attempts"] == 0
     assert client.get("/api/stats/weak-words", headers=ben).json() == []
+
+
+# ---------- cosmetics ----------
+
+EMBLEM_FEATHER = {
+    "id": "emblem_feather",
+    "type": "emblem",
+    "name": "Feather",
+    "detail": None,
+    "icon": "feather",
+}
+
+EMBLEM_SPARKLES = {
+    "id": "emblem_sparkles",
+    "type": "emblem",
+    "name": "Sparkles",
+    "detail": None,
+    "icon": "sparkles",
+}
+
+
+def get_cosmetics(client, headers):
+    response = client.get("/api/gamification/cosmetics", headers=headers)
+
+    assert response.status_code == 200
+
+    return response.json()
+
+
+def choose_cosmetics(client, headers, changes):
+    return client.put("/api/gamification/cosmetics", headers=headers, json=changes)
+
+
+def test_cosmetics_of_a_new_user(client):
+    headers = login_headers(client)
+
+    data = get_cosmetics(client, headers)
+    items = {item["id"]: item for item in data["items"]}
+
+    assert data["equipped"] == {"title": None, "emblem": None, "banner": None}
+    assert data["active"]["title"]["name"] == "Neuling"
+    assert data["active"]["banner"]["id"] == "dawn"
+    assert data["active"]["emblem"] is None
+    assert items["neuling"]["unlocked"] is True
+    assert items["emblem_crown"]["unlocked"] is False
+    assert items["emblem_crown"]["hint"] == "Unlock the achievement \u201cWortmeister\u201d"
+    assert items["lehrling"]["detail"] == "Apprentice"
+
+
+def test_choosing_needs_a_token(client):
+    assert client.put("/api/gamification/cosmetics", json={}).status_code == 401
+
+
+def test_a_cosmetic_can_be_chosen_and_cleared(client, api_words):
+    headers = login_headers(client)
+
+    answer(client, headers, api_words["Hund"], "der")
+
+    chosen = choose_cosmetics(client, headers, {"emblem": "emblem_feather"})
+
+    assert chosen.status_code == 200
+    assert chosen.json()["equipped"]["emblem"] == "emblem_feather"
+    assert chosen.json()["active"]["emblem"]["icon"] == "feather"
+    assert get_cosmetics(client, headers)["equipped"]["emblem"] == "emblem_feather"
+
+    cleared = choose_cosmetics(client, headers, {"emblem": None})
+
+    assert cleared.json()["equipped"]["emblem"] is None
+
+
+def test_leaving_a_field_out_keeps_it(client, api_words):
+    headers = login_headers(client)
+
+    answer(client, headers, api_words["Hund"], "der")
+    choose_cosmetics(client, headers, {"emblem": "emblem_feather"})
+
+    data = choose_cosmetics(client, headers, {"title": "neuling"}).json()
+
+    assert data["equipped"] == {"title": "neuling", "emblem": "emblem_feather", "banner": None}
+
+
+def test_a_locked_cosmetic_is_refused(client):
+    headers = login_headers(client)
+
+    response = choose_cosmetics(client, headers, {"emblem": "emblem_crown"})
+
+    assert response.status_code == 403
+    assert get_cosmetics(client, headers)["equipped"]["emblem"] is None
+
+
+def test_an_unknown_cosmetic_is_refused(client):
+    headers = login_headers(client)
+
+    assert choose_cosmetics(client, headers, {"emblem": "nope"}).status_code == 422
+    assert choose_cosmetics(client, headers, {"title": "dawn"}).status_code == 422
+
+
+def test_only_titles_emblems_and_banners_can_be_chosen(client):
+    headers = login_headers(client)
+
+    assert choose_cosmetics(client, headers, {"accent": "indigo"}).status_code == 422
+
+
+def test_cosmetic_choices_are_separate_for_each_user(client, api_words):
+    anna = login_headers(client, "anna")
+    ben = login_headers(client, "ben_k")
+
+    answer(client, anna, api_words["Hund"], "der")
+    choose_cosmetics(client, anna, {"emblem": "emblem_feather"})
+
+    assert get_cosmetics(client, ben)["equipped"]["emblem"] is None
+    assert choose_cosmetics(client, ben, {"emblem": "emblem_feather"}).status_code == 403
 
 
 # ---------- achievements ----------
@@ -980,6 +1094,7 @@ def test_finishing_a_round_earns_a_bonus(client):
             "level": 1,
             "leveled_up": False,
             "achievements": [FIRST_ROUND, PERFECT_ROUND],
+            "cosmetics": [EMBLEM_SPARKLES],
         },
     }
 
