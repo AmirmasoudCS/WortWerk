@@ -6,6 +6,7 @@ import App from "./App";
 import * as api from "./api";
 import {
   makeAchievements,
+  makeCosmetics,
   makeActivity,
   makeForecast,
   makeGamification,
@@ -41,6 +42,7 @@ vi.mock("./api", async () => {
     getMixups: vi.fn(),
     getGamification: vi.fn(),
     getAchievements: vi.fn(),
+    getCosmetics: vi.fn(),
   };
 });
 
@@ -71,6 +73,7 @@ describe("App", () => {
     vi.mocked(api.getForecast).mockResolvedValue(makeForecast());
     vi.mocked(api.getMixups).mockResolvedValue(makeMixups());
     vi.mocked(api.getGamification).mockResolvedValue(makeGamification());
+    vi.mocked(api.getCosmetics).mockResolvedValue(makeCosmetics());
   });
 
   it("shows the login screen when nobody is logged in", () => {
@@ -157,6 +160,20 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: "Practice" }));
 
     expect(screen.queryByRole("heading", { name: "Achievements" })).toBeNull();
+  });
+
+  it("opens the collection from the Awards tab", async () => {
+    loggedIn();
+    vi.mocked(api.getAchievements).mockResolvedValue(makeAchievements());
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByRole("heading", { name: "Ready?" });
+    await user.click(screen.getByRole("button", { name: "Awards" }));
+    await user.click(await screen.findByRole("button", { name: "Collection" }));
+
+    expect(await screen.findByRole("heading", { name: "Collection" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Your profile" })).toBeInTheDocument();
   });
 
   it("opens the ending rules from the tab bar", async () => {
