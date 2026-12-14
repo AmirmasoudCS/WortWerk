@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class RegisterRequest(BaseModel):
@@ -82,6 +82,26 @@ class AchievementBrief(BaseModel):
     description: str
 
 
+class CosmeticBrief(BaseModel):
+    """A cosmetic (title, emblem, banner or colour) that was just unlocked."""
+
+    id: str
+    type: str
+    name: str
+    detail: str | None
+    icon: str | None
+
+
+class CosmeticsUpdate(BaseModel):
+    """The cosmetics to choose; a field that is left out stays as it is."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = None
+    emblem: str | None = None
+    banner: str | None = None
+
+
 class AwardOut(BaseModel):
     """What an answer or a finished round earned."""
 
@@ -91,6 +111,7 @@ class AwardOut(BaseModel):
     level: int
     leveled_up: bool
     achievements: list[AchievementBrief] = []
+    cosmetics: list[CosmeticBrief] = []
 
 
 class AnswerResponse(BaseModel):
