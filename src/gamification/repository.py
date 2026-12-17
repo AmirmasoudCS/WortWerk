@@ -151,9 +151,13 @@ class GamificationRepository:
 
         self.db.execute(
             """
-            INSERT OR REPLACE INTO user_cosmetics
+            INSERT INTO user_cosmetics
                 (user_id, title_id, emblem_id, banner_id)
             VALUES (?, ?, ?, ?)
+            ON CONFLICT (user_id) DO UPDATE SET
+                title_id = excluded.title_id,
+                emblem_id = excluded.emblem_id,
+                banner_id = excluded.banner_id
             """,
             (user_id, equipped["title"], equipped["emblem"], equipped["banner"]),
         )
@@ -328,8 +332,9 @@ class GamificationRepository:
         for achievement_id in sorted(new):
             self.db.execute(
                 """
-                INSERT OR IGNORE INTO user_achievements (user_id, achievement_id)
+                INSERT INTO user_achievements (user_id, achievement_id)
                 VALUES (?, ?)
+                ON CONFLICT DO NOTHING
                 """,
                 (user_id, achievement_id),
             )
