@@ -80,3 +80,14 @@ CREATE TABLE IF NOT EXISTS user_daily_settings (
     timezone TEXT,
     daily_goal INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS user_quest_rewards (
+    user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    quest_id TEXT NOT NULL,
+    day TEXT NOT NULL,
+
+    attempt_id INTEGER NOT NULL,
+    points INTEGER NOT NULL,
+
+    PRIMARY KEY (user_id, quest_id, day)
+);
