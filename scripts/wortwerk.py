@@ -1,4 +1,3 @@
-from config.paths import SQLITE_DATABASE
 from src.database.database import Database
 from src.vocabulary.repository import VocabularyRepository
 from scripts.cli.parser import build_parser
@@ -10,7 +9,7 @@ def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
 
-    db = Database(SQLITE_DATABASE)
+    db = Database()
     repo = VocabularyRepository(db)
 
     try:
