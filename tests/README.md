@@ -13,7 +13,7 @@ Useful variants:
     pytest -k weak                     # tests whose name contains "weak"
     pytest -x                          # stop at the first failure
 
-Tests use temporary databases, so your real `data/german.db` is never touched.
+Tests need PostgreSQL and use the `wortwerk_test` database (override with `TEST_DATABASE_URL`). They wipe it on every test and refuse any database whose name does not end in `_test`.
 
 ## Layout
 
