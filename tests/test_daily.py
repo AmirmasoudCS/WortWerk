@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 
 from src.gamification.daily import DailyRepository, InvalidDailySettingError, streaks
+from src.gamification.repository import GamificationRepository
 from tests.helpers import add_attempt
 
 
@@ -65,3 +66,51 @@ def test_invalid_settings_are_rejected(db, user_id, change):
 
     with pytest.raises(InvalidDailySettingError):
         DailyRepository(db).update_settings(user_id, **change)
+
+
+def answer(db, user_id: int, count: int, day: str) -> None:
+    """Add correct answers to the first word on the given day."""
+
+    word_id = db.fetch_one("SELECT id FROM vocabulary")["id"]
+
+    for minute in range(count):
+        add_attempt(db, user_id, word_id, True, f"{day} 10:{minute:02d}:00")
+
+
+def test_quests_pay_once_a_day(db, user_id, other_user_id, words):
+    """A completed quest adds points once and only for its owner."""
+
+    gamification = GamificationRepository(db)
+    answer(db, user_id, 15, "2026-12-17")
+
+    first = gamification.award_answer(user_id)
+    total = first["points_total"]
+
+    assert first["parts"]["quests"] == 10
+    assert gamification.award_answer(user_id)["points_total"] == total
+    assert gamification.get_summary(user_id)["breakdown"]["quests"] == 10
+    assert gamification.get_summary(other_user_id)["points"] == 0
+
+
+def test_quest_points_survive_a_time_zone_change(db, user_id, words):
+    """Changing the time zone never takes quest points away."""
+
+    gamification = GamificationRepository(db)
+    answer(db, user_id, 15, "2026-12-17")
+    total = gamification.award_answer(user_id)["points_total"]
+    DailyRepository(db).update_settings(user_id, timezone_name="Pacific/Auckland")
+
+    assert gamification.award_answer(user_id)["points_total"] == total
+
+
+def test_streak_achievement(db, user_id, words):
+    """Three practised days in a row unlock the first streak achievement."""
+
+    for day in ("2026-12-14", "2026-12-15", "2026-12-16"):
+        answer(db, user_id, 1, day)
+
+    achievements = GamificationRepository(db).get_achievements(user_id)["achievements"]
+    unlocked = {item["id"] for item in achievements if item["unlocked"]}
+
+    assert "streak_3" in unlocked
+    assert "streak_7" not in unlocked
