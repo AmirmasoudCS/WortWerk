@@ -2,7 +2,6 @@ from collections.abc import AsyncIterator
 
 from fastapi import Depends, Header, HTTPException, status
 
-from config.paths import SQLITE_DATABASE
 from src.database.database import Database
 from src.gamification.daily import DailyRepository
 from src.gamification.repository import GamificationRepository
@@ -19,13 +18,13 @@ _login_guard = LoginGuard()
 
 
 # These dependencies are async on purpose: FastAPI then runs them and the
-# endpoints on a single thread, which the sqlite3 connection requires.
+# endpoints on a single thread, which the database connection requires.
 
 
 async def get_db() -> AsyncIterator[Database]:
     """Open a database connection for one request and close it afterwards."""
 
-    db = Database(SQLITE_DATABASE)
+    db = Database()
     db.connect()
 
     try:
