@@ -25,7 +25,7 @@ VOCABULARY = SRC / "vocabulary"
 # The old SQLite file, only read by scripts/migrate_sqlite.py.
 SQLITE_DATABASE = DATA / "german.db"
 
-DEFAULT_DATABASE_URL = "postgresql://wortwerk:wortwerk@localhost:5432/wortwerk"
+DEFAULT_DATABASE_URL = "postgresql://wortwerk:wortwerk@127.0.0.1:5432/wortwerk"
 
 
 def database_url() -> str:
