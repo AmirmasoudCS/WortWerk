@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { getDaily, updateDaily } from "../api";
 import type { Daily } from "../api";
+import QuestList from "./QuestList";
 
 function browserZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -65,16 +66,7 @@ export default function DailyCard() {
         One rest day a week keeps your streak.
       </p>
       <h3 className="mt-3 font-semibold">Daily quests</h3>
-      <ul>
-        {daily.quests.map((quest) => (
-          <li key={quest.id} className="flex justify-between gap-3 text-sm">
-            <span className="min-w-0">{quest.name}</span>
-            <span className="shrink-0">
-              {quest.done ? `Done +${quest.points}` : `${quest.value} / ${quest.target}`}
-            </span>
-          </li>
-        ))}
-      </ul>
+      <QuestList label="Daily quests" quests={daily.quests} />
       <div role="group" aria-label="Daily goal size" className="mt-3 flex gap-2">
         {daily.goals.map((goal) => (
           <button
