@@ -12,6 +12,7 @@ type Props = {
 export const GROUP_ICONS: Record<string, string> = {
   answers: "pen-line",
   mastery: "brain",
+  consistency: "flame",
   vocabulary: "book-open",
   accuracy: "target",
   rounds: "flag",
