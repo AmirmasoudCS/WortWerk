@@ -73,3 +73,10 @@ CREATE TABLE IF NOT EXISTS user_cosmetics (
     emblem_id TEXT,
     banner_id TEXT
 );
+
+CREATE TABLE IF NOT EXISTS user_daily_settings (
+    user_id INTEGER PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+
+    timezone TEXT,
+    daily_goal INTEGER NOT NULL
+);
