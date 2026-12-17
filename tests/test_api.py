@@ -1212,3 +1212,18 @@ def test_api_uses_the_temporary_database(client, api_db_path):
 
     assert headers
     assert count == 1
+
+
+def test_daily_endpoints(client):
+    """The daily state can be read and changed, separately for each user."""
+
+    anna = {"Authorization": f"Bearer {register(client).json()['token']}"}
+    ben = {"Authorization": f"Bearer {register(client, 'ben').json()['token']}"}
+    url = "/api/gamification/daily"
+
+    assert client.put(url, json={"daily_goal": 30}, headers=anna).status_code == 200
+    assert client.get(url, headers=anna).json()["daily_goal"] == 30
+    assert client.get(url, headers=ben).json()["daily_goal"] == 10
+    assert client.put(url, json={"daily_goal": 7}, headers=anna).status_code == 422
+    assert client.get(url).status_code == 401
+    assert client.put(url, json={}).status_code == 401
