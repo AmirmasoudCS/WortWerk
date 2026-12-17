@@ -14,6 +14,9 @@ const DAILY = {
   answered_today: 10,
   streak: 1,
   best_streak: 4,
+  weekly_quests: [],
+  day_seconds_left: 7200,
+  week_seconds_left: 90000,
   quests: [
     { id: "answers", name: "Answer 15 words", target: 15, value: 10, done: false, points: 5 },
   ],
