@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from src.database.database import Database
 from src.progress.forecast import build_forecast
@@ -224,7 +224,7 @@ class ProgressRepository:
         rows = self.db.fetch_all(
             """
             SELECT
-                date(created_at) AS day,
+                substr(created_at, 1, 10) AS day,
                 COUNT(*) AS attempts,
                 SUM(is_correct) AS correct,
                 AVG(
@@ -232,17 +232,17 @@ class ProgressRepository:
                         WHEN response_ms IS NOT NULL AND response_ms <= ?
                         THEN response_ms
                     END
-                ) AS avg_ms
+                )::float8 AS avg_ms
             FROM article_attempts
             WHERE user_id = ?
-              AND date(created_at) >= date('now', ?)
+              AND substr(created_at, 1, 10) >= ?
             GROUP BY day
             ORDER BY day ASC
             """,
             (
                 MAX_COUNTED_RESPONSE_MS,
                 user_id,
-                f"-{days - 1} days",
+                (datetime.now(timezone.utc) - timedelta(days=days - 1)).date().isoformat(),
             ),
         )
 
