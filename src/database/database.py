@@ -1,9 +1,42 @@
+import atexit
 from pathlib import Path
 
 import psycopg
 from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
 from config.paths import DATABASE_SCHEMA, database_url
+
+
+# One pool per address. Opening a connection is slow, so they are reused.
+_pools: dict[str, ConnectionPool] = {}
+
+
+def _get_pool(url: str) -> ConnectionPool:
+    """Return the connection pool for an address, creating it on first use."""
+
+    if url not in _pools:
+        _pools[url] = ConnectionPool(
+            url,
+            min_size=1,
+            max_size=5,
+            timeout=5,
+            kwargs={"autocommit": True, "row_factory": dict_row},
+            check=ConnectionPool.check_connection,
+            open=True,
+        )
+
+    return _pools[url]
+
+
+@atexit.register
+def close_pools() -> None:
+    """Close every pooled connection."""
+
+    for pool in _pools.values():
+        pool.close()
+
+    _pools.clear()
 
 
 class Database:
@@ -14,22 +47,18 @@ class Database:
         self.connection: psycopg.Connection | None = None
 
     def connect(self) -> psycopg.Connection:
-        """Open a connection (and reuse it if already open)."""
+        """Borrow a connection from the pool (and reuse it if already held)."""
 
         if self.connection is None:
-            self.connection = psycopg.connect(
-                self.url,
-                autocommit=True,
-                row_factory=dict_row,
-            )
+            self.connection = _get_pool(self.url).getconn()
 
         return self.connection
 
     def close(self) -> None:
-        """Close the connection if it is open."""
+        """Give the connection back to the pool."""
 
         if self.connection is not None:
-            self.connection.close()
+            _get_pool(self.url).putconn(self.connection)
             self.connection = None
 
     def __enter__(self) -> "Database":
