@@ -27,6 +27,7 @@ import type {
 import AccountSettings from "../components/AccountSettings";
 import AppearanceSettings from "../components/AppearanceSettings";
 import ForecastCard from "../components/ForecastCard";
+import DailyCard from "../components/DailyCard";
 import LevelCard from "../components/LevelCard";
 import ProfileHeader from "../components/ProfileHeader";
 import MixupsCard from "../components/MixupsCard";
@@ -196,6 +197,8 @@ export default function ProfileScreen({
           Loading your progress…
         </p>
       )}
+
+      {data !== null && <DailyCard />}
 
       {data !== null && <LevelCard summary={data.gamification} />}
 
