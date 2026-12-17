@@ -19,6 +19,14 @@ DAILY_QUESTS = (
     ("reviews", "Get 5 due reviews right", 5),
     ("in_a_row", "Get 5 answers right in a row", 5),
 )
+WEEKLY_QUEST_POINTS = 15
+
+# Weekly quests (Monday to Sunday): id, name and target.
+WEEKLY_QUESTS = (
+    ("week_days", "Practise on 4 days", 4),
+    ("week_answers", "Answer 100 words", 100),
+    ("week_reviews", "Get 25 due reviews right", 25),
+)
 
 # Level n needs LEVEL_STEP * n * (n - 1) points.
 LEVEL_STEP = 50
@@ -71,7 +79,7 @@ POINT_RULES = [
     },
     {
         "source": "quests",
-        "label": "Daily quest completed",
-        "points": f"+{QUEST_POINTS} each",
+        "label": "Daily or weekly quest completed",
+        "points": f"+{QUEST_POINTS} daily, +{WEEKLY_QUEST_POINTS} weekly",
     },
 ]
