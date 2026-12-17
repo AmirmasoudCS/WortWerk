@@ -13,7 +13,7 @@ from tests.helpers import FakeClock, seed_words
 
 TEST_URL = os.environ.get(
     "TEST_DATABASE_URL",
-    "postgresql://wortwerk:wortwerk@localhost:5432/wortwerk_test",
+    "postgresql://wortwerk:wortwerk@127.0.0.1:5432/wortwerk_test",
 )
 
 
