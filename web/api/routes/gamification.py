@@ -1,8 +1,13 @@
 from fastapi import APIRouter, Depends
 
+from src.gamification.daily import DailyRepository
 from src.gamification.repository import GamificationRepository
-from web.api.deps import get_current_user, get_gamification_repository
-from web.api.schemas import CosmeticsUpdate
+from web.api.deps import (
+    get_current_user,
+    get_daily_repository,
+    get_gamification_repository,
+)
+from web.api.schemas import CosmeticsUpdate, DailyUpdate
 
 
 router = APIRouter()
@@ -49,3 +54,28 @@ async def set_cosmetics(
     changes = {field: getattr(body, field) for field in body.model_fields_set}
 
     return gamification.set_cosmetics(user["id"], changes)
+
+
+@router.get("/daily")
+async def get_daily(
+    user=Depends(get_current_user),
+    daily: DailyRepository = Depends(get_daily_repository),
+) -> dict:
+    """Return today's progress towards the goal and the streaks."""
+
+    return daily.get_daily(user["id"])
+
+
+@router.put("/daily")
+async def update_daily(
+    body: DailyUpdate,
+    user=Depends(get_current_user),
+    daily: DailyRepository = Depends(get_daily_repository),
+) -> dict:
+    """Change the time zone and/or the daily goal."""
+
+    return daily.update_settings(
+        user["id"],
+        timezone_name=body.timezone,
+        daily_goal=body.daily_goal,
+    )
