@@ -1127,6 +1127,7 @@ def test_summary_of_a_new_user(client):
         "extra_practice",
         "mastery",
         "rounds",
+        "quests",
     ]
 
 
