@@ -1,5 +1,7 @@
 from collections import Counter
+from datetime import date
 
+from src.gamification.daily import streaks
 from src.gamification.levels import level_for_points
 from src.gamification.rules import MIN_ROUND_ANSWERS
 
@@ -14,6 +16,7 @@ GROUPS = [
     {"id": "articles", "title": "Articles"},
     {"id": "comebacks", "title": "Comebacks"},
     {"id": "levels", "title": "Levels"},
+    {"id": "consistency", "title": "Consistency"},
 ]
 
 
@@ -172,6 +175,9 @@ ACHIEVEMENTS = [
     _achievement("level_5", "levels", "bronze", "Rising star", "Reach level 5.", "level", 5),
     _achievement("level_10", "levels", "silver", "Bright star", "Reach level 10.", "level", 10),
     _achievement("level_20", "levels", "gold", "Superstar", "Reach level 20.", "level", 20),
+    _achievement("streak_3", "consistency", "bronze", "Three in a row", "Reach a 3-day streak.", "best_streak", 3),
+    _achievement("streak_7", "consistency", "silver", "Full week", "Reach a 7-day streak.", "best_streak", 7),
+    _achievement("streak_30", "consistency", "gold", "Habit", "Reach a 30-day streak.", "best_streak", 30),
 ]
 
 
@@ -226,12 +232,20 @@ def build_snapshot(replay: dict, attempts, rounds, words, points_total: int) -> 
     )
     words_in_level = Counter(word["level"] for word in words if word["level"])
 
+    days = {
+        attempt["day"]
+        if "day" in attempt.keys()
+        else date.fromisoformat(attempt["created_at"][:10])
+        for attempt in attempts
+    }
+
     counted_rounds = [
         round_row for round_row in rounds if round_row["total"] >= MIN_ROUND_ANSWERS
     ]
 
     return {
         "answers": len(attempts),
+        "best_streak": streaks(days, max(days))[1] if days else 0,
         "mastered_words": len(mastered),
         "mastered_der": mastered_by_article["der"],
         "mastered_die": mastered_by_article["die"],
