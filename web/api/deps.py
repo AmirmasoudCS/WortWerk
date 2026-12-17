@@ -4,6 +4,7 @@ from fastapi import Depends, Header, HTTPException, status
 
 from config.paths import SQLITE_DATABASE
 from src.database.database import Database
+from src.gamification.daily import DailyRepository
 from src.gamification.repository import GamificationRepository
 from src.progress.repository import ProgressRepository
 from src.users.rate_limit import LoginGuard
@@ -63,6 +64,14 @@ async def get_gamification_repository(
     """Return the gamification repository for this request."""
 
     return GamificationRepository(db)
+
+
+async def get_daily_repository(
+    db: Database = Depends(get_db),
+) -> DailyRepository:
+    """Return the daily goal repository for this request."""
+
+    return DailyRepository(db)
 
 
 async def get_login_guard() -> LoginGuard:
