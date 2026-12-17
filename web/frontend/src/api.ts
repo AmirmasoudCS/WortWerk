@@ -21,6 +21,7 @@ export type Hint = {
 };
 
 export type PointSource =
+  | "quests"
   | "first_answers"
   | "reviews"
   | "extra_practice"
@@ -524,6 +525,14 @@ export type Daily = {
   answered_today: number;
   streak: number;
   best_streak: number;
+  quests: {
+    id: string;
+    name: string;
+    target: number;
+    value: number;
+    done: boolean;
+    points: number;
+  }[];
 };
 
 export function getDaily(): Promise<Daily> {
