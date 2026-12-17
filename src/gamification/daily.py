@@ -2,6 +2,8 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from src.database.database import Database
+from src.gamification.points import replay_points
+from src.gamification.rules import DAILY_QUESTS, QUEST_POINTS
 
 
 DAILY_GOALS = (10, 20, 30)
@@ -42,6 +44,57 @@ class DailyRepository:
     def __init__(self, db: Database):
         self.db = db
 
+    def local_days(self, user_id: int, attempts) -> list[date]:
+        """Return the local date of each attempt in the user's time zone."""
+
+        row = self._settings(user_id)
+        zone = ZoneInfo((row["timezone"] if row else None) or "UTC")
+
+        return [
+            datetime.fromisoformat(attempt["created_at"])
+            .replace(tzinfo=timezone.utc)
+            .astimezone(zone)
+            .date()
+            for attempt in attempts
+        ]
+
+    def claim_quests(self, user_id: int) -> None:
+        """Store the reward of each quest completed on the latest answer's day.
+
+        A quest is only paid for a day after its last paid day, so moving
+        between time zones cannot pay it twice.
+        """
+
+        attempts = self._attempts(user_id)
+
+        if not attempts:
+            return
+
+        days = self.local_days(user_id, attempts)
+        today = days[-1]
+        values = self._quest_values(attempts, days, today)
+
+        for quest_id, _, target in DAILY_QUESTS:
+            last = self.db.fetch_one(
+                """
+                SELECT MAX(day) AS day FROM user_quest_rewards
+                WHERE user_id = ? AND quest_id = ?
+                """,
+                (user_id, quest_id),
+            )["day"]
+
+            if values[quest_id] < target or (last and last >= today.isoformat()):
+                continue
+
+            self.db.execute(
+                """
+                INSERT INTO user_quest_rewards
+                    (user_id, quest_id, day, attempt_id, points)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (user_id, quest_id, today.isoformat(), attempts[-1]["id"], QUEST_POINTS),
+            )
+
     def get_daily(self, user_id: int, now: datetime | None = None) -> dict:
         """Return the settings, today's progress and the streaks."""
 
@@ -51,17 +104,16 @@ class DailyRepository:
         zone = ZoneInfo(zone_name or "UTC")
         today = (now or datetime.now(timezone.utc)).astimezone(zone).date()
 
-        attempts = self.db.fetch_all(
-            "SELECT created_at FROM article_attempts WHERE user_id = ?",
-            (user_id,),
-        )
-        days = [
-            datetime.fromisoformat(attempt["created_at"])
-            .replace(tzinfo=timezone.utc)
-            .astimezone(zone)
-            .date()
-            for attempt in attempts
-        ]
+        attempts = self._attempts(user_id)
+        days = self.local_days(user_id, attempts)
+        values = self._quest_values(attempts, days, today)
+        paid = {
+            row["quest_id"]
+            for row in self.db.fetch_all(
+                "SELECT quest_id FROM user_quest_rewards WHERE user_id = ? AND day = ?",
+                (user_id, today.isoformat()),
+            )
+        }
         current, best = streaks(set(days), today)
 
         return {
@@ -71,6 +123,17 @@ class DailyRepository:
             "answered_today": days.count(today),
             "streak": current,
             "best_streak": best,
+            "quests": [
+                {
+                    "id": quest_id,
+                    "name": name,
+                    "target": target,
+                    "value": target if quest_id in paid else min(values[quest_id], target),
+                    "done": quest_id in paid,
+                    "points": QUEST_POINTS,
+                }
+                for quest_id, name, target in DAILY_QUESTS
+            ],
         }
 
     def update_settings(
@@ -105,6 +168,37 @@ class DailyRepository:
         )
 
         return self.get_daily(user_id)
+
+    def _attempts(self, user_id: int):
+        """Return the user's answers, oldest first."""
+
+        return self.db.fetch_all(
+            """
+            SELECT id, word_id, is_correct, created_at
+            FROM article_attempts
+            WHERE user_id = ?
+            ORDER BY id ASC
+            """,
+            (user_id,),
+        )
+
+    @staticmethod
+    def _quest_values(attempts, days: list[date], today: date) -> dict[str, int]:
+        """Return how far each quest has got on the given day."""
+
+        entries = replay_points(attempts, [])["answers"]
+        answers = reviews = run = best_run = 0
+
+        for attempt, entry, day in zip(attempts, entries, days):
+            if day != today:
+                continue
+
+            answers += 1
+            reviews += "reviews" in entry["parts"]
+            run = run + 1 if attempt["is_correct"] else 0
+            best_run = max(best_run, run)
+
+        return {"answers": answers, "reviews": reviews, "in_a_row": best_run}
 
     def _settings(self, user_id: int):
         """Return the stored settings row, if any."""
