@@ -330,6 +330,7 @@ export function makeGamification(
       extra_practice: 40,
       mastery: 250,
       rounds: 50,
+      quests: 0,
     },
     rules: [
       {
