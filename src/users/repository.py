@@ -55,7 +55,7 @@ class UserRepository:
                 f"The username '{username}' is already taken."
             )
 
-        cursor = self.db.execute(
+        row = self.db.fetch_one(
             """
             INSERT INTO users (
                 username,
@@ -63,6 +63,7 @@ class UserRepository:
                 password_hash
             )
             VALUES (?, ?, ?)
+            RETURNING id
             """,
             (
                 username,
@@ -71,7 +72,7 @@ class UserRepository:
             ),
         )
 
-        return cursor.lastrowid
+        return row["id"]
 
     def authenticate(
         self,
@@ -136,7 +137,7 @@ class UserRepository:
         """Return a user by username (case-insensitive)."""
 
         return self.db.fetch_one(
-            "SELECT * FROM users WHERE username = ?",
+            "SELECT * FROM users WHERE lower(username) = lower(?)",
             (username,),
         )
 
