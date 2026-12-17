@@ -202,8 +202,11 @@ class DailyRepository:
 
         self.db.execute(
             """
-            INSERT OR REPLACE INTO user_daily_settings (user_id, timezone, daily_goal)
+            INSERT INTO user_daily_settings (user_id, timezone, daily_goal)
             VALUES (?, ?, ?)
+            ON CONFLICT (user_id) DO UPDATE SET
+                timezone = excluded.timezone,
+                daily_goal = excluded.daily_goal
             """,
             (
                 user_id,
