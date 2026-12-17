@@ -44,7 +44,7 @@ class VocabularyRepository:
                 f"'{german}' already exists in the vocabulary."
             )
 
-        cursor = self.db.execute(
+        row = self.db.fetch_one(
             """
             INSERT INTO vocabulary (
                 german,
@@ -54,6 +54,7 @@ class VocabularyRepository:
                 level
             )
             VALUES (?, ?, ?, ?, ?)
+            RETURNING id
             """,
             (
                 german,
@@ -64,7 +65,7 @@ class VocabularyRepository:
             ),
         )
 
-        return cursor.lastrowid
+        return row["id"]
 
     def _word_exists(self, german: str) -> bool:
         """Check whether a German word already exists."""
@@ -151,7 +152,7 @@ class VocabularyRepository:
 
         sort_columns = {
             "id": "id",
-            "alphabetical": "german COLLATE NOCASE",
+            "alphabetical": "lower(german)",
             "level": """
                 CASE level
                     WHEN 'A1' THEN 1
@@ -199,9 +200,9 @@ class VocabularyRepository:
             """
             SELECT *
             FROM vocabulary
-            WHERE german LIKE ?
-               OR english LIKE ?
-            ORDER BY german COLLATE NOCASE ASC
+            WHERE german ILIKE ?
+               OR english ILIKE ?
+            ORDER BY lower(german) ASC
             """,
             (
                 search_pattern,
