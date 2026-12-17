@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from config.paths import ROOT, SQLITE_DATABASE
+from config.paths import ROOT
 from src.gamification.daily import InvalidDailySettingError
 from src.database.database import Database
 from src.progress.repository import (
@@ -53,7 +53,7 @@ ERROR_STATUS_CODES = {
 async def lifespan(app: FastAPI):
     """Make sure the database tables exist before serving requests."""
 
-    with Database(SQLITE_DATABASE) as db:
+    with Database() as db:
         db.initialize_schema()
 
     yield
