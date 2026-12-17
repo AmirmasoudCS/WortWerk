@@ -10,7 +10,7 @@ Before contributing, make sure you have:
 
 - Python 3.10 or newer
 - Git
-- SQLite
+- PostgreSQL 16+
 
 Clone the repository:
 
