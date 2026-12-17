@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from config.paths import ROOT, SQLITE_DATABASE
+from src.gamification.daily import InvalidDailySettingError
 from src.database.database import Database
 from src.progress.repository import (
     InvalidRoundError,
@@ -41,6 +42,7 @@ ERROR_STATUS_CODES = {
     InvalidArticleError: 422,
     InvalidLevelError: 422,
     InvalidRoundError: 422,
+    InvalidDailySettingError: 422,
     WordNotFoundError: 404,
     UnknownCosmeticError: 422,
     CosmeticLockedError: 403,
