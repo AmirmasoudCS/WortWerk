@@ -131,3 +131,12 @@ class RoundRequest(BaseModel):
     total: int = Field(ge=1, le=50)
     correct: int = Field(ge=0, le=50)
     duration_ms: int = Field(ge=0, le=10_800_000)
+
+
+class DailyUpdate(BaseModel):
+    """Daily settings to change; a field that is left out stays as it is."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    timezone: str | None = Field(default=None, max_length=64)
+    daily_goal: int | None = None
