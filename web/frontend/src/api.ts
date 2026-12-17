@@ -518,6 +518,15 @@ export function getRoundHistory(limit: number): Promise<RoundHistoryData> {
   return request<RoundHistoryData>(`/stats/rounds?limit=${limit}`);
 }
 
+export type Quest = {
+  id: string;
+  name: string;
+  target: number;
+  value: number;
+  done: boolean;
+  points: number;
+};
+
 export type Daily = {
   timezone: string | null;
   daily_goal: number;
@@ -525,14 +534,10 @@ export type Daily = {
   answered_today: number;
   streak: number;
   best_streak: number;
-  quests: {
-    id: string;
-    name: string;
-    target: number;
-    value: number;
-    done: boolean;
-    points: number;
-  }[];
+  quests: Quest[];
+  weekly_quests: Quest[];
+  day_seconds_left: number;
+  week_seconds_left: number;
 };
 
 export function getDaily(): Promise<Daily> {
