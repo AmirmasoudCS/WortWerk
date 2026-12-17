@@ -1,9 +1,14 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from src.database.database import Database
 from src.gamification.points import replay_points
-from src.gamification.rules import DAILY_QUESTS, QUEST_POINTS
+from src.gamification.rules import (
+    DAILY_QUESTS,
+    QUEST_POINTS,
+    WEEKLY_QUEST_POINTS,
+    WEEKLY_QUESTS,
+)
 
 
 DAILY_GOALS = (10, 20, 30)
@@ -72,28 +77,30 @@ class DailyRepository:
 
         days = self.local_days(user_id, attempts)
         today = days[-1]
-        values = self._quest_values(attempts, days, today)
 
-        for quest_id, _, target in DAILY_QUESTS:
-            last = self.db.fetch_one(
-                """
-                SELECT MAX(day) AS day FROM user_quest_rewards
-                WHERE user_id = ? AND quest_id = ?
-                """,
-                (user_id, quest_id),
-            )["day"]
+        for quests, start, reward in self._periods(today):
+            values = self._quest_values(attempts, days, start, today)
 
-            if values[quest_id] < target or (last and last >= today.isoformat()):
-                continue
+            for quest_id, _, target in quests:
+                last = self.db.fetch_one(
+                    """
+                    SELECT MAX(day) AS day FROM user_quest_rewards
+                    WHERE user_id = ? AND quest_id = ?
+                    """,
+                    (user_id, quest_id),
+                )["day"]
 
-            self.db.execute(
-                """
-                INSERT INTO user_quest_rewards
-                    (user_id, quest_id, day, attempt_id, points)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (user_id, quest_id, today.isoformat(), attempts[-1]["id"], QUEST_POINTS),
-            )
+                if values[quest_id] < target or (last and last >= start.isoformat()):
+                    continue
+
+                self.db.execute(
+                    """
+                    INSERT INTO user_quest_rewards
+                        (user_id, quest_id, day, attempt_id, points)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (user_id, quest_id, start.isoformat(), attempts[-1]["id"], reward),
+                )
 
     def get_daily(self, user_id: int, now: datetime | None = None) -> dict:
         """Return the settings, today's progress and the streaks."""
@@ -106,14 +113,13 @@ class DailyRepository:
 
         attempts = self._attempts(user_id)
         days = self.local_days(user_id, attempts)
-        values = self._quest_values(attempts, days, today)
-        paid = {
-            row["quest_id"]
-            for row in self.db.fetch_all(
-                "SELECT quest_id FROM user_quest_rewards WHERE user_id = ? AND day = ?",
-                (user_id, today.isoformat()),
-            )
-        }
+        daily_quests, weekly_quests = (
+            self._describe(user_id, attempts, days, today, period)
+            for period in self._periods(today)
+        )
+        current_time = now or datetime.now(timezone.utc)
+        week_start = today - timedelta(days=today.weekday())
+
         current, best = streaks(set(days), today)
 
         return {
@@ -123,18 +129,57 @@ class DailyRepository:
             "answered_today": days.count(today),
             "streak": current,
             "best_streak": best,
-            "quests": [
-                {
-                    "id": quest_id,
-                    "name": name,
-                    "target": target,
-                    "value": target if quest_id in paid else min(values[quest_id], target),
-                    "done": quest_id in paid,
-                    "points": QUEST_POINTS,
-                }
-                for quest_id, name, target in DAILY_QUESTS
-            ],
+            "quests": daily_quests,
+            "weekly_quests": weekly_quests,
+            "day_seconds_left": self._seconds_until(
+                today + timedelta(days=1), zone, current_time
+            ),
+            "week_seconds_left": self._seconds_until(
+                week_start + timedelta(days=7), zone, current_time
+            ),
         }
+
+    @staticmethod
+    def _periods(today: date) -> tuple:
+        """Return the quests, first day and reward of today and this week."""
+
+        return (
+            (DAILY_QUESTS, today, QUEST_POINTS),
+            (WEEKLY_QUESTS, today - timedelta(days=today.weekday()), WEEKLY_QUEST_POINTS),
+        )
+
+    @staticmethod
+    def _seconds_until(day: date, zone: ZoneInfo, now: datetime) -> int:
+        """Return the seconds from now until the given local day starts."""
+
+        start = datetime.combine(day, time(), zone).astimezone(timezone.utc)
+
+        return int((start - now).total_seconds())
+
+    def _describe(self, user_id: int, attempts, days, today: date, period) -> list[dict]:
+        """Return the progress of each quest of one period."""
+
+        quests, start, reward = period
+        values = self._quest_values(attempts, days, start, today)
+        paid = {
+            row["quest_id"]
+            for row in self.db.fetch_all(
+                "SELECT quest_id FROM user_quest_rewards WHERE user_id = ? AND day = ?",
+                (user_id, start.isoformat()),
+            )
+        }
+
+        return [
+            {
+                "id": quest_id,
+                "name": name,
+                "target": target,
+                "value": target if quest_id in paid else min(values[quest_id], target),
+                "done": quest_id in paid,
+                "points": reward,
+            }
+            for quest_id, name, target in quests
+        ]
 
     def update_settings(
         self,
@@ -183,14 +228,14 @@ class DailyRepository:
         )
 
     @staticmethod
-    def _quest_values(attempts, days: list[date], today: date) -> dict[str, int]:
-        """Return how far each quest has got on the given day."""
+    def _quest_values(attempts, days: list[date], start: date, end: date) -> dict[str, int]:
+        """Return how far each quest has got between the two days."""
 
         entries = replay_points(attempts, [])["answers"]
         answers = reviews = run = best_run = 0
 
         for attempt, entry, day in zip(attempts, entries, days):
-            if day != today:
+            if not start <= day <= end:
                 continue
 
             answers += 1
@@ -198,7 +243,14 @@ class DailyRepository:
             run = run + 1 if attempt["is_correct"] else 0
             best_run = max(best_run, run)
 
-        return {"answers": answers, "reviews": reviews, "in_a_row": best_run}
+        return {
+            "answers": answers,
+            "reviews": reviews,
+            "in_a_row": best_run,
+            "week_days": len({day for day in days if start <= day <= end}),
+            "week_answers": answers,
+            "week_reviews": reviews,
+        }
 
     def _settings(self, user_id: int):
         """Return the stored settings row, if any."""
