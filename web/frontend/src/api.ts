@@ -516,3 +516,26 @@ export function saveRound(
 export function getRoundHistory(limit: number): Promise<RoundHistoryData> {
   return request<RoundHistoryData>(`/stats/rounds?limit=${limit}`);
 }
+
+export type Daily = {
+  timezone: string | null;
+  daily_goal: number;
+  goals: number[];
+  answered_today: number;
+  streak: number;
+  best_streak: number;
+};
+
+export function getDaily(): Promise<Daily> {
+  return request<Daily>("/gamification/daily");
+}
+
+export function updateDaily(changes: {
+  timezone?: string;
+  daily_goal?: number;
+}): Promise<Daily> {
+  return request<Daily>("/gamification/daily", {
+    method: "PUT",
+    body: JSON.stringify(changes),
+  });
+}
