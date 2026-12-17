@@ -4,7 +4,9 @@ import {
   ApiError,
   ARTICLES,
   getActivity,
+  getCosmetics,
   getForecast,
+  getGamification,
   getMixups,
   getRoundHistory,
   getSummary,
@@ -13,7 +15,9 @@ import {
 import type {
   ActivityDay,
   AnswerCounts,
+  CosmeticsData,
   Forecast,
+  GamificationSummary,
   Mixups,
   RoundHistoryData,
   Summary,
@@ -23,6 +27,9 @@ import type {
 import AccountSettings from "../components/AccountSettings";
 import AppearanceSettings from "../components/AppearanceSettings";
 import ForecastCard from "../components/ForecastCard";
+import DailyCard from "../components/DailyCard";
+import LevelCard from "../components/LevelCard";
+import ProfileHeader from "../components/ProfileHeader";
 import MixupsCard from "../components/MixupsCard";
 import RoundHistory from "../components/RoundHistory";
 import { formatSeconds } from "../format";
@@ -50,6 +57,8 @@ type ProfileData = {
   rounds: RoundHistoryData;
   forecast: Forecast;
   mixups: Mixups;
+  gamification: GamificationSummary;
+  cosmetics: CosmeticsData;
 };
 
 type Props = {
@@ -123,16 +132,19 @@ export default function ProfileScreen({
     setError("");
 
     try {
-      const [summary, activity, weakWords, rounds, forecast, mixups] = await Promise.all([
-        getSummary(),
-        getActivity(ACTIVITY_DAYS),
-        getWeakWords(WEAK_WORD_LIMIT),
-        getRoundHistory(ROUND_HISTORY_LIMIT),
-        getForecast(),
-        getMixups(),
-      ]);
+      const [summary, activity, weakWords, rounds, forecast, mixups, gamification, cosmetics] =
+        await Promise.all([
+          getSummary(),
+          getActivity(ACTIVITY_DAYS),
+          getWeakWords(WEAK_WORD_LIMIT),
+          getRoundHistory(ROUND_HISTORY_LIMIT),
+          getForecast(),
+          getMixups(),
+          getGamification(),
+          getCosmetics(),
+        ]);
 
-      setData({ summary, activity, weakWords, rounds, forecast, mixups });
+      setData({ summary, activity, weakWords, rounds, forecast, mixups, gamification, cosmetics });
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) {
         onLogout();
@@ -159,18 +171,11 @@ export default function ProfileScreen({
 
   return (
     <div className="mx-auto w-full max-w-md space-y-5 md:max-w-2xl px-5 pt-5 pb-8">
-      <section className={`${CARD_CLASSES} flex items-center gap-4`}>
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent text-2xl font-bold text-accent-fg">
-          {user.display_name.charAt(0).toUpperCase()}
-        </div>
-        <div className="min-w-0">
-          <h1 className="truncate text-xl font-bold">{user.display_name}</h1>
-          <p className="truncate text-sm text-stone-500 dark:text-stone-400">
-            @{user.username}
-            {since ? ` · since ${since}` : ""}
-          </p>
-        </div>
-      </section>
+      <ProfileHeader
+        user={user}
+        since={since}
+        cosmetics={data ? data.cosmetics.active : null}
+      />
 
       {error && (
         <section className={`${CARD_CLASSES} text-center`}>
@@ -192,6 +197,10 @@ export default function ProfileScreen({
           Loading your progress…
         </p>
       )}
+
+      {data !== null && <DailyCard />}
+
+      {data !== null && <LevelCard summary={data.gamification} />}
 
       {data !== null && data.summary.attempts === 0 && (
         <section className={`${CARD_CLASSES} text-center text-stone-500 dark:text-stone-400`}>
@@ -407,6 +416,7 @@ export default function ProfileScreen({
       <AppearanceSettings
         preferences={preferences}
         onChange={onPreferencesChange}
+        unlockable={data ? data.cosmetics.items.filter((item) => item.type === "accent") : []}
       />
 
       <AccountSettings onLogout={onLogout} />

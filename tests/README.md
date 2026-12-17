@@ -27,6 +27,11 @@ Tests use temporary databases, so your real `data/german.db` is never touched.
 | `test_srs.py` | spaced-repetition schedule |
 | `test_selection.py` | which words a round contains |
 | `test_mixups.py` | mix-up statistics: pairs, rates, examples, ordering, per user |
+| `test_levels.py` | level thresholds and progress |
+| `test_points.py` | point rules: first answers, reviews, extra practice, mastery, rounds; never negative; once-only bonuses |
+| `test_gamification.py` | points summary and awards from the database, level ups, achievements (unlocking, announcing, catching up, per user) |
+| `test_cosmetics.py` | cosmetics catalog, unlock rules, hints, what is shown (defaults, invalid choices) |
+| `test_achievements.py` | achievement definitions, snapshot numbers, thresholds, best accuracy, unlocks never lost |
 | `test_forecast.py` | review forecast: rolling 24-hour steps, later and new words, per user |
 | `test_word_history.py` | word history: answers, averages, review stage, unknown word, per user |
 | `test_word_list.py` | word status (new, learning, weak, mastered), days until due, the word list per user |
@@ -62,13 +67,23 @@ The React app has its own tests, run with Vitest from `web/frontend`:
 | `src/api.test.ts` | the API client: token, errors, request URLs, account requests |
 | `src/components/AccountSettings.test.tsx` | change password and delete account forms |
 | `src/screens/AuthScreen.test.tsx` | login and registration form |
-| `src/screens/QuizScreen.test.tsx` | start screen, answering, keyboard shortcuts, hints, vibration, round saving, weak mode |
-| `src/components/TabBar.test.tsx` | tab navigation and the shortcut list |
+| `src/screens/QuizScreen.test.tsx` | start screen, answering, keyboard shortcuts, hints, vibration, round saving, weak mode, points and level-ups |
+| `src/components/TabBar.test.tsx` | tab navigation (Practice, Words, Rules, Awards, Profile) and the shortcut list |
 | `src/rules.test.ts` | rules page helpers: article filter, grouping, summaries |
 | `src/screens/RulesScreen.test.tsx` | rules page: groups, cards, word lists, filter, errors |
 | `src/forecast.test.ts` | forecast chart helpers |
 | `src/mixups.test.ts` | mix-up card helpers: rates, bar widths, wording |
 | `src/components/MixupsCard.test.tsx` | mix-up card: pairs, examples, empty state |
+| `src/gamification.test.ts` | point formatting, award wording, level progress, sums |
+| `src/components/LevelCard.test.tsx` | level card: ring, points by source, rules |
+| `src/components/Medal.test.tsx` | medal: icon, tier colour, locked look |
+| `src/components/Icon.test.tsx` | icon names, fallback, decoration only |
+| `src/cosmetics.test.ts` | banner colours, cosmetic helpers, wording of new unlocks |
+| `src/components/ProfileHeader.test.tsx` | profile header: name, title, emblem, banner |
+| `src/components/CollectionView.test.tsx` | collection: choosing, locked items, errors |
+| `src/components/AppearanceSettings.test.tsx` | free and unlockable accent colours |
+| `src/screens/AwardsScreen.test.tsx` | Awards tab: switching between achievements and collection |
+| `src/screens/AchievementsScreen.test.tsx` | Awards tab: totals, groups, cards, progress, filters, errors |
 | `src/components/ForecastCard.test.tsx` | forecast card: numbers, bars, wording |
 | `src/wordHistory.test.ts` | date formatting and the "latest answers" note |
 | `src/components/WordHistoryDialog.test.tsx` | history dialog: facts, answers, errors, closing, focus |

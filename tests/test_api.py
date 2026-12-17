@@ -134,6 +134,9 @@ def test_protected_routes_need_a_token(client):
         "/api/stats/forecast",
         "/api/stats/mixups",
         "/api/stats/words/1/history",
+        "/api/gamification/summary",
+        "/api/gamification/achievements",
+        "/api/gamification/cosmetics",
         "/api/hints/rules",
     ):
         assert client.get(path).status_code == 401, path
@@ -724,6 +727,15 @@ def test_correct_answer_has_no_hint(client, api_words):
         "correct_article": "der",
         "german": "Hund",
         "hint": None,
+        "award": {
+            "points_earned": 10,
+            "parts": {"first_answers": 10},
+            "points_total": 10,
+            "level": 1,
+            "leveled_up": False,
+            "achievements": [FIRST_STEPS],
+            "cosmetics": [EMBLEM_FEATHER],
+        },
     }
 
 
@@ -831,6 +843,333 @@ def test_stats_are_separate_per_user(client, api_words):
     assert client.get("/api/stats/weak-words", headers=ben).json() == []
 
 
+# ---------- cosmetics ----------
+
+EMBLEM_FEATHER = {
+    "id": "emblem_feather",
+    "type": "emblem",
+    "name": "Feather",
+    "detail": None,
+    "icon": "feather",
+}
+
+EMBLEM_SPARKLES = {
+    "id": "emblem_sparkles",
+    "type": "emblem",
+    "name": "Sparkles",
+    "detail": None,
+    "icon": "sparkles",
+}
+
+
+def get_cosmetics(client, headers):
+    response = client.get("/api/gamification/cosmetics", headers=headers)
+
+    assert response.status_code == 200
+
+    return response.json()
+
+
+def choose_cosmetics(client, headers, changes):
+    return client.put("/api/gamification/cosmetics", headers=headers, json=changes)
+
+
+def test_cosmetics_of_a_new_user(client):
+    headers = login_headers(client)
+
+    data = get_cosmetics(client, headers)
+    items = {item["id"]: item for item in data["items"]}
+
+    assert data["equipped"] == {"title": None, "emblem": None, "banner": None}
+    assert data["active"]["title"]["name"] == "Neuling"
+    assert data["active"]["banner"]["id"] == "dawn"
+    assert data["active"]["emblem"] is None
+    assert items["neuling"]["unlocked"] is True
+    assert items["emblem_crown"]["unlocked"] is False
+    assert items["emblem_crown"]["hint"] == "Unlock the achievement \u201cWortmeister\u201d"
+    assert items["lehrling"]["detail"] == "Apprentice"
+
+
+def test_choosing_needs_a_token(client):
+    assert client.put("/api/gamification/cosmetics", json={}).status_code == 401
+
+
+def test_a_cosmetic_can_be_chosen_and_cleared(client, api_words):
+    headers = login_headers(client)
+
+    answer(client, headers, api_words["Hund"], "der")
+
+    chosen = choose_cosmetics(client, headers, {"emblem": "emblem_feather"})
+
+    assert chosen.status_code == 200
+    assert chosen.json()["equipped"]["emblem"] == "emblem_feather"
+    assert chosen.json()["active"]["emblem"]["icon"] == "feather"
+    assert get_cosmetics(client, headers)["equipped"]["emblem"] == "emblem_feather"
+
+    cleared = choose_cosmetics(client, headers, {"emblem": None})
+
+    assert cleared.json()["equipped"]["emblem"] is None
+
+
+def test_leaving_a_field_out_keeps_it(client, api_words):
+    headers = login_headers(client)
+
+    answer(client, headers, api_words["Hund"], "der")
+    choose_cosmetics(client, headers, {"emblem": "emblem_feather"})
+
+    data = choose_cosmetics(client, headers, {"title": "neuling"}).json()
+
+    assert data["equipped"] == {"title": "neuling", "emblem": "emblem_feather", "banner": None}
+
+
+def test_a_locked_cosmetic_is_refused(client):
+    headers = login_headers(client)
+
+    response = choose_cosmetics(client, headers, {"emblem": "emblem_crown"})
+
+    assert response.status_code == 403
+    assert get_cosmetics(client, headers)["equipped"]["emblem"] is None
+
+
+def test_an_unknown_cosmetic_is_refused(client):
+    headers = login_headers(client)
+
+    assert choose_cosmetics(client, headers, {"emblem": "nope"}).status_code == 422
+    assert choose_cosmetics(client, headers, {"title": "dawn"}).status_code == 422
+
+
+def test_only_titles_emblems_and_banners_can_be_chosen(client):
+    headers = login_headers(client)
+
+    assert choose_cosmetics(client, headers, {"accent": "indigo"}).status_code == 422
+
+
+def test_cosmetic_choices_are_separate_for_each_user(client, api_words):
+    anna = login_headers(client, "anna")
+    ben = login_headers(client, "ben_k")
+
+    answer(client, anna, api_words["Hund"], "der")
+    choose_cosmetics(client, anna, {"emblem": "emblem_feather"})
+
+    assert get_cosmetics(client, ben)["equipped"]["emblem"] is None
+    assert choose_cosmetics(client, ben, {"emblem": "emblem_feather"}).status_code == 403
+
+
+# ---------- achievements ----------
+
+FIRST_STEPS = {
+    "id": "first_answer",
+    "group": "answers",
+    "tier": None,
+    "name": "First steps",
+    "description": "Answer your first word.",
+}
+
+FIRST_ROUND = {
+    "id": "rounds_1",
+    "group": "rounds",
+    "tier": None,
+    "name": "First round",
+    "description": "Finish a round of 5 or more answers.",
+}
+
+PERFECT_ROUND = {
+    "id": "perfect_1",
+    "group": "rounds",
+    "tier": None,
+    "name": "Perfect round",
+    "description": "Finish a round with every answer correct.",
+}
+
+
+def get_achievements(client, headers):
+    response = client.get("/api/gamification/achievements", headers=headers)
+
+    assert response.status_code == 200
+
+    return response.json()
+
+
+def test_achievements_of_a_new_user_are_all_locked(client):
+    headers = login_headers(client)
+
+    data = get_achievements(client, headers)
+
+    assert data["unlocked"] == 0
+    assert data["total"] == len(data["achievements"])
+    assert [group["id"] for group in data["groups"]][:2] == ["answers", "mastery"]
+
+    first = data["achievements"][0]
+
+    assert first["id"] == "first_answer"
+    assert first["unlocked"] is False
+    assert first["unlocked_at"] is None
+    assert first["target"] == 1
+
+
+def test_the_first_answer_unlocks_an_achievement(client, api_words):
+    headers = login_headers(client)
+
+    award = answer(client, headers, api_words["Hund"], "der").json()["award"]
+    data = get_achievements(client, headers)
+
+    assert award["achievements"] == [FIRST_STEPS]
+    assert data["unlocked"] == 1
+
+    unlocked = [item for item in data["achievements"] if item["unlocked"]]
+
+    assert [item["id"] for item in unlocked] == ["first_answer"]
+    assert unlocked[0]["unlocked_at"].endswith("Z")
+
+
+def test_an_unlock_is_announced_once(client, api_words):
+    headers = login_headers(client)
+
+    answer(client, headers, api_words["Hund"], "der")
+    second = answer(client, headers, api_words["Katze"], "die").json()["award"]
+
+    assert second["achievements"] == []
+
+
+def test_achievements_are_separate_for_each_user(client, api_words):
+    anna = login_headers(client, "anna")
+    ben = login_headers(client, "ben_k")
+
+    answer(client, anna, api_words["Hund"], "der")
+
+    assert get_achievements(client, anna)["unlocked"] == 1
+    assert get_achievements(client, ben)["unlocked"] == 0
+    assert answer(client, ben, api_words["Hund"], "der").json()["award"]["achievements"] == [
+        FIRST_STEPS
+    ]
+
+
+# ---------- points ----------
+
+
+def test_answers_earn_points_by_the_rules(client, api_words):
+    headers = login_headers(client)
+    hund = api_words["Hund"]
+
+    awards = [
+        answer(client, headers, hund, article).json()["award"]
+        for article in ("die", "der", "der", "der", "die")
+    ]
+
+    assert [award["points_earned"] for award in awards] == [3, 4, 1, 25, 0]
+    assert awards[0]["parts"] == {"first_answers": 3}
+    assert awards[1]["parts"] == {"reviews": 4}
+    assert awards[2]["parts"] == {"extra_practice": 1}
+    assert awards[3]["parts"] == {"mastery": 25}
+    assert awards[4]["parts"] == {}
+    assert [award["points_total"] for award in awards] == [3, 7, 8, 33, 33]
+
+
+def test_a_wrong_answer_earns_nothing_after_the_first(client, api_words):
+    headers = login_headers(client)
+
+    answer(client, headers, api_words["Hund"], "die")
+    second = answer(client, headers, api_words["Hund"], "das").json()
+
+    assert second["award"]["points_earned"] == 0
+    assert second["award"]["points_total"] == 3
+
+
+def test_finishing_a_round_earns_a_bonus(client):
+    headers = login_headers(client)
+
+    response = client.post(
+        "/api/practice/rounds",
+        headers=headers,
+        json={"mode": "regular", "total": 10, "correct": 10, "duration_ms": 48000},
+    )
+
+    assert response.status_code == 201
+    assert response.json() == {
+        "status": "saved",
+        "award": {
+            "points_earned": 10,
+            "parts": {"rounds": 10},
+            "points_total": 10,
+            "level": 1,
+            "leveled_up": False,
+            "achievements": [FIRST_ROUND, PERFECT_ROUND],
+            "cosmetics": [EMBLEM_SPARKLES],
+        },
+    }
+
+
+def test_a_short_round_earns_no_bonus_through_the_api(client):
+    headers = login_headers(client)
+
+    response = client.post(
+        "/api/practice/rounds",
+        headers=headers,
+        json={"mode": "regular", "total": 3, "correct": 3, "duration_ms": 9000},
+    )
+
+    assert response.json()["award"]["points_earned"] == 0
+
+
+def test_summary_of_a_new_user(client):
+    headers = login_headers(client)
+
+    summary = client.get("/api/gamification/summary", headers=headers).json()
+
+    assert summary["points"] == 0
+    assert summary["level"] == 1
+    assert summary["next_level_at"] == 100
+    assert summary["points_to_next"] == 100
+    assert summary["breakdown"]["first_answers"] == 0
+    assert [rule["source"] for rule in summary["rules"]] == [
+        "first_answers",
+        "reviews",
+        "extra_practice",
+        "mastery",
+        "rounds",
+        "quests",
+    ]
+
+
+def test_summary_adds_up_answers_and_rounds(client, api_words):
+    headers = login_headers(client)
+
+    answer(client, headers, api_words["Hund"], "der")
+    answer(client, headers, api_words["Katze"], "der")
+    client.post(
+        "/api/practice/rounds",
+        headers=headers,
+        json={"mode": "regular", "total": 5, "correct": 3, "duration_ms": 9000},
+    )
+
+    summary = client.get("/api/gamification/summary", headers=headers).json()
+
+    assert summary["points"] == 10 + 3 + 5
+    assert summary["breakdown"]["first_answers"] == 13
+    assert summary["breakdown"]["rounds"] == 5
+
+
+def test_summary_matches_the_award_total(client, api_words):
+    headers = login_headers(client)
+
+    award = answer(client, headers, api_words["Hund"], "der").json()["award"]
+    summary = client.get("/api/gamification/summary", headers=headers).json()
+
+    assert summary["points"] == award["points_total"]
+    assert summary["level"] == award["level"]
+
+
+def test_points_are_separate_for_each_user(client, api_words):
+    anna = login_headers(client, "anna")
+    ben = login_headers(client, "ben_k")
+
+    answer(client, anna, api_words["Hund"], "der")
+
+    assert client.get("/api/gamification/summary", headers=anna).json()["points"] == 10
+    assert client.get("/api/gamification/summary", headers=ben).json()["points"] == 0
+    assert answer(client, ben, api_words["Hund"], "der").json()["award"]["points_total"] == 10
+
+
 # ---------- rounds ----------
 
 
@@ -874,3 +1213,18 @@ def test_api_uses_the_temporary_database(client, api_db_path):
 
     assert headers
     assert count == 1
+
+
+def test_daily_endpoints(client):
+    """The daily state can be read and changed, separately for each user."""
+
+    anna = {"Authorization": f"Bearer {register(client).json()['token']}"}
+    ben = {"Authorization": f"Bearer {register(client, 'ben').json()['token']}"}
+    url = "/api/gamification/daily"
+
+    assert client.put(url, json={"daily_goal": 30}, headers=anna).status_code == 200
+    assert client.get(url, headers=anna).json()["daily_goal"] == 30
+    assert client.get(url, headers=ben).json()["daily_goal"] == 10
+    assert client.put(url, json={"daily_goal": 7}, headers=anna).status_code == 422
+    assert client.get(url).status_code == 401
+    assert client.put(url, json={}).status_code == 401

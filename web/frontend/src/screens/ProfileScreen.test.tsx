@@ -7,7 +7,9 @@ import * as api from "../api";
 import { DEFAULT_PREFERENCES } from "../preferences";
 import {
   makeActivity,
+  makeCosmetics,
   makeForecast,
+  makeGamification,
   makeMixups,
   makeRounds,
   makeSummary,
@@ -27,6 +29,8 @@ vi.mock("../api", async () => {
     getRoundHistory: vi.fn(),
     getForecast: vi.fn(),
     getMixups: vi.fn(),
+    getGamification: vi.fn(),
+    getCosmetics: vi.fn(),
   };
 });
 
@@ -36,6 +40,8 @@ const getWeakWords = vi.mocked(api.getWeakWords);
 const getRoundHistory = vi.mocked(api.getRoundHistory);
 const getForecast = vi.mocked(api.getForecast);
 const getMixups = vi.mocked(api.getMixups);
+const getGamification = vi.mocked(api.getGamification);
+const getCosmetics = vi.mocked(api.getCosmetics);
 
 const ROUND = {
   mode: "regular" as const,
@@ -81,6 +87,8 @@ describe("ProfileScreen", () => {
     getRoundHistory.mockResolvedValue(makeRounds());
     getForecast.mockResolvedValue(makeForecast());
     getMixups.mockResolvedValue(makeMixups());
+    getGamification.mockResolvedValue(makeGamification());
+    getCosmetics.mockResolvedValue(makeCosmetics());
   });
 
   it("shows who is logged in", async () => {
@@ -299,6 +307,52 @@ describe("ProfileScreen", () => {
 
     expect(await screen.findByRole("heading", { name: "Review forecast" })).toBeInTheDocument();
     expect(screen.getByText("Due now").previousElementSibling).toHaveTextContent("7");
+  });
+
+  it("shows the title of the user under the name", async () => {
+    renderProfile();
+
+    expect(await screen.findByText("Lehrling")).toHaveAttribute("lang", "de");
+  });
+
+  it("shows the emblem the user chose", async () => {
+    const cosmetics = makeCosmetics();
+
+    cosmetics.active.emblem = {
+      id: "emblem_feather",
+      type: "emblem",
+      name: "Feather",
+      detail: null,
+      icon: "feather",
+    };
+    getCosmetics.mockResolvedValue(cosmetics);
+    renderProfile();
+
+    expect(await screen.findByRole("img", { name: "Emblem: Feather" })).toBeInTheDocument();
+  });
+
+  it("offers the colours that are unlocked and shows the others as locked", async () => {
+    renderProfile();
+
+    expect(await screen.findByRole("button", { name: "Indigo" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Sky (locked)" })).toBeDisabled();
+  });
+
+  it("shows the level and the points", async () => {
+    getGamification.mockResolvedValue(makeGamification({ points: 1240, level: 5 }));
+    renderProfile();
+
+    expect(await screen.findByRole("heading", { name: "Level and points" })).toBeInTheDocument();
+    expect(screen.getByText("1,240")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /^Level 5,/ })).toBeInTheDocument();
+  });
+
+  it("shows the level card even before the first answer", async () => {
+    getSummary.mockResolvedValue(makeSummary({ attempts: 0 }));
+    renderProfile();
+
+    expect(await screen.findByRole("heading", { name: "Level and points" })).toBeInTheDocument();
+    expect(screen.getByText(/Practise a round/)).toBeInTheDocument();
   });
 
   it("shows which articles get mixed up", async () => {

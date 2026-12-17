@@ -5,10 +5,15 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from config.paths import ROOT, SQLITE_DATABASE
+from src.gamification.daily import InvalidDailySettingError
 from src.database.database import Database
 from src.progress.repository import (
     InvalidRoundError,
     WordNotFoundError,
+)
+from src.gamification.repository import (
+    CosmeticLockedError,
+    UnknownCosmeticError,
 )
 from src.users.rate_limit import TooManyAttemptsError
 from src.users.repository import (
@@ -22,7 +27,7 @@ from src.vocabulary.repository import (
     InvalidArticleError,
     InvalidLevelError,
 )
-from web.api.routes import auth, hints, practice, stats
+from web.api.routes import auth, gamification, hints, practice, stats
 
 
 FRONTEND_DIST = ROOT / "web" / "frontend" / "dist"
@@ -37,7 +42,10 @@ ERROR_STATUS_CODES = {
     InvalidArticleError: 422,
     InvalidLevelError: 422,
     InvalidRoundError: 422,
+    InvalidDailySettingError: 422,
     WordNotFoundError: 404,
+    UnknownCosmeticError: 422,
+    CosmeticLockedError: 403,
 }
 
 
@@ -82,6 +90,11 @@ def _register_error_handlers() -> None:
 _register_error_handlers()
 
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
+app.include_router(
+    gamification.router,
+    prefix="/api/gamification",
+    tags=["gamification"],
+)
 app.include_router(hints.router, prefix="/api/hints", tags=["hints"])
 app.include_router(practice.router, prefix="/api/practice", tags=["practice"])
 app.include_router(stats.router, prefix="/api/stats", tags=["stats"])

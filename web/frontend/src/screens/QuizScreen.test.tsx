@@ -1,11 +1,18 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as api from "../api";
 import type { AnswerResult, Question, ReviewOverview } from "../api";
-import { makeUser, setVibrate } from "../test/helpers";
+import {
+  makeAchievement,
+  makeAward,
+  makeCosmetic,
+  makeRoundSaved,
+  makeUser,
+  setVibrate,
+} from "../test/helpers";
 import QuizScreen from "./QuizScreen";
 
 vi.mock("../api", async () => {
@@ -33,7 +40,13 @@ const QUESTIONS: Question[] = [
 const OVERVIEW: ReviewOverview = { due: 3, new: 5, weak: 0, total: 8 };
 
 function correct(german: string, article: "der" | "die" | "das"): AnswerResult {
-  return { is_correct: true, correct_article: article, german, hint: null };
+  return {
+    is_correct: true,
+    correct_article: article,
+    german,
+    hint: null,
+    award: makeAward(),
+  };
 }
 
 function wrong(
@@ -41,7 +54,13 @@ function wrong(
   article: "der" | "die" | "das",
   hint: AnswerResult["hint"] = null,
 ): AnswerResult {
-  return { is_correct: false, correct_article: article, german, hint };
+  return {
+    is_correct: false,
+    correct_article: article,
+    german,
+    hint,
+    award: makeAward(),
+  };
 }
 
 function renderQuiz(overrides: Partial<ComponentProps<typeof QuizScreen>> = {}) {
@@ -74,7 +93,7 @@ describe("QuizScreen", () => {
     vi.resetAllMocks();
     getQuestions.mockResolvedValue(QUESTIONS);
     getOverview.mockResolvedValue(OVERVIEW);
-    saveRound.mockResolvedValue({});
+    saveRound.mockResolvedValue(makeRoundSaved());
   });
 
   describe("before the round", () => {
@@ -466,6 +485,395 @@ describe("QuizScreen", () => {
 
       expect(screen.getByText("Round complete")).toBeInTheDocument();
       expect(getQuestions).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("points", () => {
+    function withAward(result: AnswerResult, overrides: Parameters<typeof makeAward>[0]) {
+      return { ...result, award: makeAward(overrides) };
+    }
+
+    /** The big number of the "Points earned" box (not the lines below it). */
+    async function pointsTotal() {
+      const box = within(await screen.findByRole("region", { name: "Points earned" }));
+
+      return box.getByText("points earned").previousElementSibling;
+    }
+
+    /** Every answer is wrong; the award is the same for both words. */
+    function answerWrongly(award: Parameters<typeof makeAward>[0] = {}) {
+      submitAnswer.mockImplementation(async (wordId) =>
+        withAward(
+          wordId === 1 ? wrong("Hund", "der") : wrong("Freiheit", "die"),
+          award,
+        ),
+      );
+    }
+
+    async function playTwoWrongAnswers(user: ReturnType<typeof userEvent.setup>) {
+      await screen.findByRole("heading", { name: "Ready?" });
+      await user.keyboard("{Enter}");
+      await user.keyboard("2");
+      await screen.findByRole("button", { name: "Continue" });
+      await user.keyboard("{Enter}");
+      await screen.findByRole("heading", { name: "Freiheit" });
+      await user.keyboard("1");
+      await screen.findByRole("button", { name: "Continue" });
+      await user.keyboard("{Enter}");
+      await screen.findByText("Round complete");
+    }
+
+    it("shows what a correct answer earned", async () => {
+      submitAnswer.mockResolvedValue(
+        withAward(correct("Hund", "der"), {
+          points_earned: 10,
+          parts: { first_answers: 10 },
+          points_total: 10,
+        }),
+      );
+      const { user } = renderQuiz();
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard("1");
+
+      expect(await screen.findByText("+10")).toBeInTheDocument();
+      expect(screen.getByText("First answer")).toBeInTheDocument();
+    });
+
+    it("names every part of what an answer earned", async () => {
+      submitAnswer.mockResolvedValue(
+        withAward(correct("Hund", "der"), {
+          points_earned: 31,
+          parts: { reviews: 6, mastery: 25 },
+          points_total: 31,
+        }),
+      );
+      const { user } = renderQuiz();
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard("1");
+
+      expect(await screen.findByText("+31")).toBeInTheDocument();
+      expect(screen.getByText("Review · Mastered!")).toBeInTheDocument();
+    });
+
+    it("shows nothing for an answer that earned no points", async () => {
+      submitAnswer.mockResolvedValue(wrong("Hund", "der"));
+      const { user } = renderQuiz();
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard("2");
+
+      await screen.findByText("Not quite:");
+
+      expect(screen.queryByText(/^\+\d+$/)).toBeNull();
+    });
+
+    it("celebrates a new level right after the answer", async () => {
+      submitAnswer.mockResolvedValue(
+        withAward(correct("Hund", "der"), {
+          points_earned: 10,
+          parts: { first_answers: 10 },
+          points_total: 105,
+          level: 2,
+          leveled_up: true,
+        }),
+      );
+      const { user } = renderQuiz();
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard("1");
+
+      expect(await screen.findByText(/Level up! You reached level 2/)).toBeInTheDocument();
+    });
+
+    it("adds up the points of the round, with the round bonus", async () => {
+      submitAnswer
+        .mockResolvedValueOnce(
+          withAward(wrong("Hund", "der"), {
+            points_earned: 3,
+            parts: { first_answers: 3 },
+            points_total: 3,
+          }),
+        )
+        .mockResolvedValueOnce(
+          withAward(wrong("Freiheit", "die"), {
+            points_earned: 3,
+            parts: { first_answers: 3 },
+            points_total: 6,
+          }),
+        );
+      saveRound.mockResolvedValue(
+        makeRoundSaved({ points_earned: 5, parts: { rounds: 5 }, points_total: 11 }),
+      );
+      const { user } = renderQuiz();
+
+      await playTwoWrongAnswers(user);
+
+      const summary = within(await screen.findByRole("region", { name: "Points earned" }));
+
+      expect(await summary.findByText("+11")).toBeInTheDocument();
+      expect(summary.getByText("First answers").nextElementSibling).toHaveTextContent("+6");
+      expect(summary.getByText("Rounds").nextElementSibling).toHaveTextContent("+5");
+    });
+
+    it("still shows the points of the answers when the round cannot be saved", async () => {
+      answerWrongly({ points_earned: 3, parts: { first_answers: 3 }, points_total: 3 });
+      saveRound.mockRejectedValue(new Error("Cannot reach the server."));
+      const { user } = renderQuiz();
+
+      await playTwoWrongAnswers(user);
+
+      expect(await pointsTotal()).toHaveTextContent("+6");
+    });
+
+    it("announces a new level on the result screen", async () => {
+      answerWrongly();
+      saveRound.mockResolvedValue(
+        makeRoundSaved({
+          points_earned: 5,
+          parts: { rounds: 5 },
+          points_total: 105,
+          level: 2,
+          leveled_up: true,
+        }),
+      );
+      const { user } = renderQuiz();
+
+      await playTwoWrongAnswers(user);
+
+      expect(await screen.findByRole("status")).toHaveTextContent(
+        "Level up! You reached level 2.",
+      );
+    });
+
+    it("leaves out the points box when nothing was earned", async () => {
+      answerWrongly();
+      const { user } = renderQuiz();
+
+      await playTwoWrongAnswers(user);
+
+      expect(screen.queryByRole("region", { name: "Points earned" })).toBeNull();
+      expect(screen.queryByRole("status")).toBeNull();
+    });
+
+    it("starts counting again in the next round", async () => {
+      answerWrongly({ points_earned: 3, parts: { first_answers: 3 }, points_total: 3 });
+      const { user } = renderQuiz();
+
+      await playTwoWrongAnswers(user);
+      expect(await pointsTotal()).toHaveTextContent("+6");
+      await user.click(screen.getByRole("button", { name: "Practise again" }));
+      await screen.findByRole("heading", { name: "Ready?" });
+
+      expect(screen.queryByRole("region", { name: "Points earned" })).toBeNull();
+    });
+  });
+
+  describe("achievements", () => {
+    const FIRST_STEPS = makeAchievement({
+      id: "first_answer",
+      tier: null,
+      name: "First steps",
+      description: "Answer your first word.",
+    });
+
+    const PERFECT = makeAchievement({
+      id: "perfect_1",
+      group: "rounds",
+      tier: null,
+      name: "Perfect round",
+      description: "Finish a round with every answer correct.",
+    });
+
+    function withAchievements(result: AnswerResult, achievements = [FIRST_STEPS]) {
+      return {
+        ...result,
+        award: makeAward({
+          points_earned: 10,
+          parts: { first_answers: 10 },
+          points_total: 10,
+          achievements,
+        }),
+      };
+    }
+
+    async function playTwoWrongAnswers(user: ReturnType<typeof userEvent.setup>) {
+      await screen.findByRole("heading", { name: "Ready?" });
+      await user.keyboard("{Enter}");
+      await user.keyboard("2");
+      await screen.findByRole("button", { name: "Continue" });
+      await user.keyboard("{Enter}");
+      await screen.findByRole("heading", { name: "Freiheit" });
+      await user.keyboard("1");
+      await screen.findByRole("button", { name: "Continue" });
+      await user.keyboard("{Enter}");
+      await screen.findByText("Round complete");
+    }
+
+    it("announces an achievement right after the answer", async () => {
+      submitAnswer.mockResolvedValue(withAchievements(correct("Hund", "der")));
+      const { user } = renderQuiz();
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard("1");
+
+      expect(await screen.findByText("Achievement unlocked: First steps")).toBeInTheDocument();
+    });
+
+    it("announces every achievement an answer unlocked", async () => {
+      submitAnswer.mockResolvedValue(
+        withAchievements(correct("Hund", "der"), [FIRST_STEPS, PERFECT]),
+      );
+      const { user } = renderQuiz();
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard("1");
+
+      expect(await screen.findByText("Achievement unlocked: First steps")).toBeInTheDocument();
+      expect(screen.getByText("Achievement unlocked: Perfect round")).toBeInTheDocument();
+    });
+
+    it("says nothing when an answer unlocked nothing", async () => {
+      submitAnswer.mockResolvedValue(correct("Hund", "der"));
+      const { user } = renderQuiz();
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard("1");
+
+      await screen.findByText("Richtig!");
+
+      expect(screen.queryByText(/Achievement unlocked/)).toBeNull();
+    });
+
+    it("lists the achievements of the round on the result screen", async () => {
+      submitAnswer
+        .mockResolvedValueOnce(withAchievements(wrong("Hund", "der")))
+        .mockResolvedValueOnce(withAchievements(wrong("Freiheit", "die"), []));
+      saveRound.mockResolvedValue(
+        makeRoundSaved({ achievements: [PERFECT] }),
+      );
+      const { user } = renderQuiz();
+
+      await playTwoWrongAnswers(user);
+
+      const box = within(await screen.findByRole("region", { name: "Achievements unlocked" }));
+
+      expect(await box.findByText("Perfect round")).toBeInTheDocument();
+      expect(box.getByText("First steps")).toBeInTheDocument();
+      expect(box.getByText("Answer your first word.")).toBeInTheDocument();
+    });
+
+    it("lists an achievement only once on the result screen", async () => {
+      submitAnswer.mockImplementation(async (wordId) =>
+        withAchievements(wordId === 1 ? wrong("Hund", "der") : wrong("Freiheit", "die")),
+      );
+      const { user } = renderQuiz();
+
+      await playTwoWrongAnswers(user);
+
+      const box = within(await screen.findByRole("region", { name: "Achievements unlocked" }));
+
+      expect(box.getAllByText("First steps")).toHaveLength(1);
+    });
+
+    it("has no achievements box when nothing was unlocked", async () => {
+      submitAnswer.mockImplementation(async (wordId) =>
+        wordId === 1 ? wrong("Hund", "der") : wrong("Freiheit", "die"),
+      );
+      const { user } = renderQuiz();
+
+      await playTwoWrongAnswers(user);
+
+      expect(screen.queryByRole("region", { name: "Achievements unlocked" })).toBeNull();
+    });
+  });
+
+  describe("collection", () => {
+    const TITLE = makeCosmetic();
+    const EMBLEM = makeCosmetic({
+      id: "emblem_feather",
+      type: "emblem",
+      name: "Feather",
+      detail: null,
+      icon: "feather",
+    });
+
+    async function playTwoWrongAnswers(user: ReturnType<typeof userEvent.setup>) {
+      await screen.findByRole("heading", { name: "Ready?" });
+      await user.keyboard("{Enter}");
+      await user.keyboard("2");
+      await screen.findByRole("button", { name: "Continue" });
+      await user.keyboard("{Enter}");
+      await screen.findByRole("heading", { name: "Freiheit" });
+      await user.keyboard("1");
+      await screen.findByRole("button", { name: "Continue" });
+      await user.keyboard("{Enter}");
+      await screen.findByText("Round complete");
+    }
+
+    function answerWithCosmetics(cosmetics = [EMBLEM]) {
+      submitAnswer.mockImplementation(async (wordId) => ({
+        ...(wordId === 1 ? wrong("Hund", "der") : wrong("Freiheit", "die")),
+        award: makeAward({ cosmetics }),
+      }));
+    }
+
+    it("announces something new right after the answer", async () => {
+      submitAnswer.mockResolvedValue({
+        ...correct("Hund", "der"),
+        award: makeAward({ cosmetics: [EMBLEM, TITLE] }),
+      });
+      const { user } = renderQuiz();
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard("1");
+
+      expect(await screen.findByText("New emblem unlocked: Feather")).toBeInTheDocument();
+      expect(screen.getByText("New title unlocked: Wortsammler")).toBeInTheDocument();
+    });
+
+    it("says nothing when nothing new was unlocked", async () => {
+      submitAnswer.mockResolvedValue(correct("Hund", "der"));
+      const { user } = renderQuiz();
+
+      await start(user);
+      await screen.findByRole("heading", { name: "Hund" });
+      await user.keyboard("1");
+
+      await screen.findByText("Richtig!");
+
+      expect(screen.queryByText(/unlocked:/)).toBeNull();
+    });
+
+    it("lists what is new on the result screen, each thing once", async () => {
+      answerWithCosmetics();
+      saveRound.mockResolvedValue(makeRoundSaved({ cosmetics: [TITLE] }));
+      const { user } = renderQuiz();
+
+      await playTwoWrongAnswers(user);
+
+      const box = within(await screen.findByRole("region", { name: "New in your collection" }));
+
+      expect(await box.findByText("New title unlocked: Wortsammler")).toBeInTheDocument();
+      expect(box.getAllByText("New emblem unlocked: Feather")).toHaveLength(1);
+    });
+
+    it("has no collection box when nothing new was unlocked", async () => {
+      answerWithCosmetics([]);
+      const { user } = renderQuiz();
+
+      await playTwoWrongAnswers(user);
+
+      expect(screen.queryByRole("region", { name: "New in your collection" })).toBeNull();
     });
   });
 });

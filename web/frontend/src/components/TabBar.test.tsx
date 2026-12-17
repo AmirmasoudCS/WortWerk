@@ -17,12 +17,12 @@ describe("TabBar", () => {
     );
   });
 
-  it("has the tabs in order: Practice, Words, Rules, Profile", () => {
+  it("has the tabs in order: Practice, Words, Quests, Rules, Awards, Profile", () => {
     render(<TabBar active="words" onChange={vi.fn()} />);
 
     const tabs = screen.getAllByRole("button").map((button) => button.textContent);
 
-    expect(tabs).toEqual(["Practice", "Words", "Rules", "Profile"]);
+    expect(tabs).toEqual(["Practice", "Words", "Quests", "Rules", "Awards", "Profile"]);
     expect(screen.getByRole("button", { name: "Words" })).toHaveAttribute(
       "aria-current",
       "page",

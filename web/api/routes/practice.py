@@ -1,17 +1,20 @@
 from fastapi import APIRouter, Depends, Query
 
+from src.gamification.repository import GamificationRepository
 from src.hints.article_rules import get_article_hint
 from src.progress.repository import ProgressRepository
 from src.progress.selection import get_review_overview, select_questions
 from src.vocabulary.repository import VocabularyRepository
 from web.api.deps import (
     get_current_user,
+    get_gamification_repository,
     get_progress_repository,
     get_vocabulary_repository,
 )
 from web.api.schemas import (
     AnswerRequest,
     AnswerResponse,
+    AwardOut,
     QuestionOut,
     RoundRequest,
 )
@@ -84,8 +87,9 @@ async def submit_answer(
     body: AnswerRequest,
     user=Depends(get_current_user),
     progress: ProgressRepository = Depends(get_progress_repository),
+    gamification: GamificationRepository = Depends(get_gamification_repository),
 ) -> AnswerResponse:
-    """Record an answer and return whether it was correct."""
+    """Record an answer and return whether it was correct and what it earned."""
 
     result = progress.record_attempt(
         user["id"],
@@ -102,7 +106,9 @@ async def submit_answer(
             result["correct_article"],
         )
 
-    return AnswerResponse(**result, hint=hint)
+    award = gamification.award_answer(user["id"])
+
+    return AnswerResponse(**result, hint=hint, award=AwardOut(**award))
 
 
 @router.post("/rounds", status_code=201)
@@ -110,8 +116,9 @@ async def save_round(
     body: RoundRequest,
     user=Depends(get_current_user),
     progress: ProgressRepository = Depends(get_progress_repository),
+    gamification: GamificationRepository = Depends(get_gamification_repository),
 ) -> dict:
-    """Record a finished practice round."""
+    """Record a finished practice round and return what it earned."""
 
     progress.record_round(
         user["id"],
@@ -121,4 +128,7 @@ async def save_round(
         body.duration_ms,
     )
 
-    return {"status": "saved"}
+    return {
+        "status": "saved",
+        "award": gamification.award_round(user["id"]),
+    }

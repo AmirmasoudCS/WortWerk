@@ -20,12 +20,143 @@ export type Hint = {
   is_exception: boolean;
 };
 
+export type PointSource =
+  | "quests"
+  | "first_answers"
+  | "reviews"
+  | "extra_practice"
+  | "mastery"
+  | "rounds";
+
+export type PointParts = Partial<Record<PointSource, number>>;
+
+/** What an answer or a finished round earned. */
+export type AchievementTier = "bronze" | "silver" | "gold" | null;
+
+/** An achievement that was just unlocked. */
+export type UnlockedAchievement = {
+  id: string;
+  group: string;
+  tier: AchievementTier;
+  name: string;
+  description: string;
+};
+
+export type CosmeticType = "title" | "emblem" | "banner" | "accent";
+
+/** A title, emblem, banner or colour. */
+export type CosmeticBrief = {
+  id: string;
+  type: CosmeticType;
+  name: string;
+  detail: string | null;
+  icon: string | null;
+};
+
+export type Cosmetic = CosmeticBrief & {
+  unlocked: boolean;
+  hint: string;
+};
+
+export type EquippedCosmetics = {
+  title: string | null;
+  emblem: string | null;
+  banner: string | null;
+};
+
+export type ActiveCosmetics = {
+  title: CosmeticBrief | null;
+  emblem: CosmeticBrief | null;
+  banner: CosmeticBrief;
+};
+
+export type CosmeticsData = {
+  items: Cosmetic[];
+  equipped: EquippedCosmetics;
+  active: ActiveCosmetics;
+};
+
+export type Award = {
+  points_earned: number;
+  parts: PointParts;
+  points_total: number;
+  level: number;
+  leveled_up: boolean;
+  achievements: UnlockedAchievement[];
+  cosmetics: CosmeticBrief[];
+};
+
+export type Achievement = UnlockedAchievement & {
+  unit: string;
+  unlocked: boolean;
+  unlocked_at: string | null;
+  value: number;
+  target: number;
+};
+
+export type AchievementGroup = {
+  id: string;
+  title: string;
+};
+
+export type AchievementsData = {
+  groups: AchievementGroup[];
+  unlocked: number;
+  total: number;
+  achievements: Achievement[];
+};
+
+export function getCosmetics(): Promise<CosmeticsData> {
+  return request<CosmeticsData>("/gamification/cosmetics");
+}
+
+/** Chooses a title, emblem and/or banner; null clears a choice. */
+export function saveCosmetics(
+  changes: Partial<EquippedCosmetics>,
+): Promise<CosmeticsData> {
+  return request<CosmeticsData>("/gamification/cosmetics", {
+    method: "PUT",
+    body: JSON.stringify(changes),
+  });
+}
+
+export function getAchievements(): Promise<AchievementsData> {
+  return request<AchievementsData>("/gamification/achievements");
+}
+
 export type AnswerResult = {
   is_correct: boolean;
   correct_article: Article;
   german: string;
   hint: Hint | null;
+  award: Award;
 };
+
+export type RoundSaved = {
+  status: string;
+  award: Award;
+};
+
+export type PointRule = {
+  source: PointSource;
+  label: string;
+  points: string;
+};
+
+export type GamificationSummary = {
+  points: number;
+  level: number;
+  level_start: number;
+  next_level_at: number;
+  points_into_level: number;
+  points_to_next: number;
+  breakdown: Record<PointSource, number>;
+  rules: PointRule[];
+};
+
+export function getGamification(): Promise<GamificationSummary> {
+  return request<GamificationSummary>("/gamification/summary");
+}
 
 export type PracticeMode = "regular" | "weak";
 
@@ -371,8 +502,8 @@ export function saveRound(
   total: number,
   correct: number,
   durationMs: number,
-): Promise<unknown> {
-  return request<unknown>("/practice/rounds", {
+): Promise<RoundSaved> {
+  return request<RoundSaved>("/practice/rounds", {
     method: "POST",
     body: JSON.stringify({
       mode,
@@ -385,4 +516,40 @@ export function saveRound(
 
 export function getRoundHistory(limit: number): Promise<RoundHistoryData> {
   return request<RoundHistoryData>(`/stats/rounds?limit=${limit}`);
+}
+
+export type Quest = {
+  id: string;
+  name: string;
+  target: number;
+  value: number;
+  done: boolean;
+  points: number;
+};
+
+export type Daily = {
+  timezone: string | null;
+  daily_goal: number;
+  goals: number[];
+  answered_today: number;
+  streak: number;
+  best_streak: number;
+  quests: Quest[];
+  weekly_quests: Quest[];
+  day_seconds_left: number;
+  week_seconds_left: number;
+};
+
+export function getDaily(): Promise<Daily> {
+  return request<Daily>("/gamification/daily");
+}
+
+export function updateDaily(changes: {
+  timezone?: string;
+  daily_goal?: number;
+}): Promise<Daily> {
+  return request<Daily>("/gamification/daily", {
+    method: "PUT",
+    body: JSON.stringify(changes),
+  });
 }

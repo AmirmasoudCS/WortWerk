@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class RegisterRequest(BaseModel):
@@ -72,6 +72,48 @@ class HintOut(BaseModel):
     is_exception: bool
 
 
+class AchievementBrief(BaseModel):
+    """An achievement that was just unlocked."""
+
+    id: str
+    group: str
+    tier: str | None
+    name: str
+    description: str
+
+
+class CosmeticBrief(BaseModel):
+    """A cosmetic (title, emblem, banner or colour) that was just unlocked."""
+
+    id: str
+    type: str
+    name: str
+    detail: str | None
+    icon: str | None
+
+
+class CosmeticsUpdate(BaseModel):
+    """The cosmetics to choose; a field that is left out stays as it is."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = None
+    emblem: str | None = None
+    banner: str | None = None
+
+
+class AwardOut(BaseModel):
+    """What an answer or a finished round earned."""
+
+    points_earned: int
+    parts: dict[str, int]
+    points_total: int
+    level: int
+    leveled_up: bool
+    achievements: list[AchievementBrief] = []
+    cosmetics: list[CosmeticBrief] = []
+
+
 class AnswerResponse(BaseModel):
     """Result of a submitted answer."""
 
@@ -79,6 +121,7 @@ class AnswerResponse(BaseModel):
     correct_article: str
     german: str
     hint: HintOut | None = None
+    award: AwardOut
 
 
 class RoundRequest(BaseModel):
@@ -88,3 +131,12 @@ class RoundRequest(BaseModel):
     total: int = Field(ge=1, le=50)
     correct: int = Field(ge=0, le=50)
     duration_ms: int = Field(ge=0, le=10_800_000)
+
+
+class DailyUpdate(BaseModel):
+    """Daily settings to change; a field that is left out stays as it is."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    timezone: str | None = Field(default=None, max_length=64)
+    daily_goal: int | None = None

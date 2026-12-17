@@ -6,8 +6,12 @@ import {
   clearToken,
   deleteAccount,
   getArticleRules,
+  getAchievements,
+  getCosmetics,
   getForecast,
+  getGamification,
   getMixups,
+  saveCosmetics,
   getWordHistory,
   getMe,
   getWordList,
@@ -431,6 +435,105 @@ describe("word history request", () => {
     await expect(getWordHistory(9)).rejects.toMatchObject({
       status: 404,
       message: "No word with ID 9.",
+    });
+  });
+});
+
+describe("points", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(TOKEN_KEY, "abc");
+  });
+
+  it("loads the points summary with the session token", async () => {
+    const summary = { points: 120, level: 2, rules: [] };
+    const fetchMock = mockFetch(jsonResponse(summary));
+
+    await expect(getGamification()).resolves.toEqual(summary);
+
+    const { url, headers } = lastRequest(fetchMock);
+
+    expect(url).toBe("/api/gamification/summary");
+    expect(headers.get("Authorization")).toBe("Bearer abc");
+  });
+
+  it("reports an expired session", async () => {
+    mockFetch(jsonResponse({ detail: "Please log in again." }, 401));
+
+    await expect(getGamification()).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe("achievements request", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(TOKEN_KEY, "abc");
+  });
+
+  it("loads the achievements with the session token", async () => {
+    const data = { groups: [], unlocked: 0, total: 0, achievements: [] };
+    const fetchMock = mockFetch(jsonResponse(data));
+
+    await expect(getAchievements()).resolves.toEqual(data);
+
+    const { url, headers } = lastRequest(fetchMock);
+
+    expect(url).toBe("/api/gamification/achievements");
+    expect(headers.get("Authorization")).toBe("Bearer abc");
+  });
+
+  it("reports an expired session", async () => {
+    mockFetch(jsonResponse({ detail: "Please log in again." }, 401));
+
+    await expect(getAchievements()).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe("cosmetics requests", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(TOKEN_KEY, "abc");
+  });
+
+  it("loads the collection with the session token", async () => {
+    const data = { items: [], equipped: { title: null, emblem: null, banner: null } };
+    const fetchMock = mockFetch(jsonResponse(data));
+
+    await expect(getCosmetics()).resolves.toEqual(data);
+
+    const { url, headers } = lastRequest(fetchMock);
+
+    expect(url).toBe("/api/gamification/cosmetics");
+    expect(headers.get("Authorization")).toBe("Bearer abc");
+  });
+
+  it("sends only what is chosen", async () => {
+    const fetchMock = mockFetch(jsonResponse({ items: [] }));
+
+    await saveCosmetics({ emblem: "emblem_feather" });
+
+    const { url, init, headers } = lastRequest(fetchMock);
+
+    expect(url).toBe("/api/gamification/cosmetics");
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body as string)).toEqual({ emblem: "emblem_feather" });
+    expect(headers.get("Authorization")).toBe("Bearer abc");
+  });
+
+  it("can clear a choice", async () => {
+    const fetchMock = mockFetch(jsonResponse({ items: [] }));
+
+    await saveCosmetics({ title: null });
+
+    expect(JSON.parse(lastRequest(fetchMock).init.body as string)).toEqual({ title: null });
+  });
+
+  it("reports a cosmetic that is still locked", async () => {
+    mockFetch(jsonResponse({ detail: "Crown is not unlocked yet." }, 403));
+
+    await expect(saveCosmetics({ emblem: "emblem_crown" })).rejects.toMatchObject({
+      status: 403,
+      message: "Crown is not unlocked yet.",
     });
   });
 });
