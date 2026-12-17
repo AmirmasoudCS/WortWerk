@@ -445,6 +445,8 @@ WortWerk is an ongoing personal project that will evolve alongside my German-lea
 
 **Daily goal and streaks:** the Profile tab shows today’s answers against a goal of 10, 20 or 30, plus your streak in your own time zone (one missed day a week is forgiven).
 
-**Coming up:** hosting, and daily quests.
+**Daily quests:** three small goals each day, worth 5 points each.
+
+**Coming up:** hosting.
 
 [🛣️ Roadmap](./roadmap.md)
