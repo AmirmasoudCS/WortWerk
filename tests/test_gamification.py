@@ -19,8 +19,9 @@ def test_summary_of_a_new_user(gamification, user_id):
         "extra_practice",
         "mastery",
         "rounds",
+        "quests",
     }
-    assert len(summary["rules"]) == 5
+    assert len(summary["rules"]) == 6
 
 
 def test_summary_counts_the_answers_and_rounds_of_the_user(
