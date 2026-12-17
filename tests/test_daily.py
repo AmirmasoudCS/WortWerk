@@ -114,3 +114,33 @@ def test_streak_achievement(db, user_id, words):
 
     assert "streak_3" in unlocked
     assert "streak_7" not in unlocked
+
+
+def test_weekly_quest_pays_once_a_week(db, user_id, words):
+    """Practising on four days of a week pays the weekly reward once."""
+
+    gamification = GamificationRepository(db)
+
+    for day in ("2026-12-14", "2026-12-15", "2026-12-16"):
+        answer(db, user_id, 1, day)
+        assert "quests" not in gamification.award_answer(user_id)["parts"]
+
+    answer(db, user_id, 1, "2026-12-17")
+
+    assert gamification.award_answer(user_id)["parts"]["quests"] == 15
+
+    answer(db, user_id, 1, "2026-12-18")
+
+    assert "quests" not in gamification.award_answer(user_id)["parts"]
+
+
+def test_time_left(db, user_id):
+    """The day ends at local midnight and the week on Monday."""
+
+    daily = DailyRepository(db).get_daily(
+        user_id,
+        datetime(2026, 12, 17, 23, 0, tzinfo=timezone.utc),
+    )
+
+    assert daily["day_seconds_left"] == 3600
+    assert daily["week_seconds_left"] == 3600 + 3 * 86400
