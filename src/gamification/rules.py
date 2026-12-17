@@ -11,6 +11,14 @@ MASTERY_BONUS = 25
 MIN_ROUND_ANSWERS = 5
 ROUND_FINISHED = 5
 PERFECT_ROUND = 5
+QUEST_POINTS = 5
+
+# Daily quests: id, name and target.
+DAILY_QUESTS = (
+    ("answers", "Answer 15 words", 15),
+    ("reviews", "Get 5 due reviews right", 5),
+    ("in_a_row", "Get 5 answers right in a row", 5),
+)
 
 # Level n needs LEVEL_STEP * n * (n - 1) points.
 LEVEL_STEP = 50
@@ -22,6 +30,7 @@ POINT_SOURCES = (
     "extra_practice",
     "mastery",
     "rounds",
+    "quests",
 )
 
 # The rules as shown to the user on the profile.
@@ -59,5 +68,10 @@ POINT_RULES = [
             f"+{ROUND_FINISHED}, +{PERFECT_ROUND} more "
             f"if every answer is correct"
         ),
+    },
+    {
+        "source": "quests",
+        "label": "Daily quest completed",
+        "points": f"+{QUEST_POINTS} each",
     },
 ]
