@@ -85,6 +85,9 @@ def replay_points(attempts, rounds) -> dict:
             if word_id in had_wrong:
                 comebacks += 1
 
+        if "quest_points" in attempt.keys() and attempt["quest_points"]:
+            parts["quests"] = attempt["quest_points"]
+
         states[word_id] = apply_answer(state, answered_at, correct)
 
         answers.append(
