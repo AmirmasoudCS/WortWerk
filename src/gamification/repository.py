@@ -14,6 +14,7 @@ from src.gamification.cosmetics import (
     resolve_active,
     unlocked_cosmetics,
 )
+from src.gamification.daily import DailyRepository
 from src.gamification.levels import level_for_points, level_progress
 from src.gamification.points import replay_points
 from src.gamification.rules import POINT_RULES
@@ -74,6 +75,7 @@ class GamificationRepository:
         only those that this answer made reachable are reported.
         """
 
+        DailyRepository(self.db).claim_quests(user_id)
         attempts, rounds, words = self._load(user_id)
         replay, results = self._evaluate(attempts, rounds, words)
         _, before = self._evaluate(attempts[:-1], rounds, words)
@@ -200,7 +202,11 @@ class GamificationRepository:
 
         attempts = self.db.fetch_all(
             """
-            SELECT id, word_id, is_correct, created_at
+            SELECT id, word_id, is_correct, created_at, (
+                SELECT SUM(points) FROM user_quest_rewards AS reward
+                WHERE reward.user_id = article_attempts.user_id
+                    AND reward.attempt_id = article_attempts.id
+            ) AS quest_points
             FROM article_attempts
             WHERE user_id = ?
             ORDER BY id ASC
@@ -219,6 +225,11 @@ class GamificationRepository:
         )
 
         words = self.db.fetch_all("SELECT id, article, level FROM vocabulary")
+
+        days = DailyRepository(self.db).local_days(user_id, attempts)
+        attempts = [
+            {**dict(attempt), "day": day} for attempt, day in zip(attempts, days)
+        ]
 
         return attempts, rounds, words
 
