@@ -14,6 +14,9 @@ const DAILY = {
   answered_today: 10,
   streak: 1,
   best_streak: 4,
+  quests: [
+    { id: "answers", name: "Answer 15 words", target: 15, value: 10, done: false, points: 5 },
+  ],
 };
 
 describe("DailyCard", () => {
@@ -28,6 +31,13 @@ describe("DailyCard", () => {
     expect(await screen.findByText("10 / 10 answers")).toBeInTheDocument();
     expect(screen.getByText(/Streak: 1 day · Best: 4/)).toBeInTheDocument();
     expect(screen.getByText(/Daily goal reached/)).toBeInTheDocument();
+  });
+
+  it("shows the daily quests", async () => {
+    render(<DailyCard />);
+
+    expect(await screen.findByText("Answer 15 words")).toBeInTheDocument();
+    expect(screen.getByText("10 / 15")).toBeInTheDocument();
   });
 
   it("changes the goal", async () => {
