@@ -1,6 +1,6 @@
 import Icon from "./Icon";
 
-export type Tab = "practice" | "words" | "rules" | "awards" | "profile";
+export type Tab = "practice" | "words" | "quests" | "rules" | "awards" | "profile";
 
 type Props = {
   active: Tab;
@@ -10,6 +10,7 @@ type Props = {
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "practice", label: "Practice", icon: "graduation-cap" },
   { id: "words", label: "Words", icon: "list" },
+  { id: "quests", label: "Quests", icon: "flame" },
   { id: "rules", label: "Rules", icon: "lightbulb" },
   { id: "awards", label: "Awards", icon: "trophy" },
   { id: "profile", label: "Profile", icon: "user" },
