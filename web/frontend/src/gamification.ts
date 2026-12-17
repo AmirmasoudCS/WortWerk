@@ -15,6 +15,7 @@ export const POINT_SOURCES: PointSource[] = [
   "extra_practice",
   "mastery",
   "rounds",
+  "quests",
 ];
 
 // Short names, used right after an answer ("+10 First answer").
@@ -24,6 +25,7 @@ export const SOURCE_LABELS: Record<PointSource, string> = {
   extra_practice: "Extra practice",
   mastery: "Mastered!",
   rounds: "Round bonus",
+  quests: "Daily quest",
 };
 
 // Names for totals ("First answers 130").
@@ -33,6 +35,7 @@ export const SOURCE_TITLES: Record<PointSource, string> = {
   extra_practice: "Extra practice",
   mastery: "Mastery bonuses",
   rounds: "Rounds",
+  quests: "Daily quests",
 };
 
 const NUMBER_FORMAT = new Intl.NumberFormat("en-GB");
