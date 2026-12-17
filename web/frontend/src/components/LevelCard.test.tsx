@@ -49,6 +49,7 @@ describe("LevelCard", () => {
             extra_practice: 0,
             mastery: 25,
             rounds: 0,
+            quests: 0,
           },
         })}
       />,
@@ -64,6 +65,7 @@ describe("LevelCard", () => {
       "Extra practice0",
       "Mastery bonuses25",
       "Rounds0",
+      "Daily quests0",
     ]);
   });
 
@@ -83,6 +85,7 @@ describe("LevelCard", () => {
             extra_practice: 0,
             mastery: 0,
             rounds: 0,
+            quests: 0,
           },
         })}
       />,
