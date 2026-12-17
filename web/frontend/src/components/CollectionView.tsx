@@ -42,10 +42,11 @@ type TileProps = {
   disabled: boolean;
   onSelect: () => void;
   children: ReactNode;
+  leading?: ReactNode;
   hint?: string;
 };
 
-function Tile({ selected, locked, disabled, onSelect, children, hint }: TileProps) {
+function Tile({ selected, locked, disabled, onSelect, children, leading, hint }: TileProps) {
   return (
     <button
       type="button"
@@ -54,15 +55,23 @@ function Tile({ selected, locked, disabled, onSelect, children, hint }: TileProp
       aria-pressed={selected}
       className={tileClasses(selected, locked)}
     >
-      {children}
-      {locked && hint && (
-        <span className="ml-auto flex shrink-0 items-center gap-1 text-xs">
-          <Icon name="lock" className="h-3.5 w-3.5" />
-          {hint}
-        </span>
-      )}
+      {leading}
+      <span className="min-w-0 flex-1">
+        {children}
+        {locked && hint && <LockHint hint={hint} />}
+      </span>
       {selected && <Icon name="check" className="ml-auto h-5 w-5 shrink-0 text-accent-text" />}
     </button>
+  );
+}
+
+/** How to unlock an item, on its own line so it never covers the name. */
+function LockHint({ hint }: { hint: string }) {
+  return (
+    <span className="mt-1 flex items-start gap-1 text-xs">
+      <Icon name="lock" className="mt-px h-3.5 w-3.5 shrink-0" />
+      {hint}
+    </span>
   );
 }
 
@@ -203,8 +212,8 @@ export default function CollectionView({ onUnauthorized }: Props) {
                             disabled={saving}
                             onSelect={() => void equip("title", null)}
                           >
-                            <span className="font-semibold">Automatic</span>
-                            <span className="text-xs text-stone-500 dark:text-stone-400">
+                            <span className="block font-semibold">Automatic</span>
+                            <span className="block text-xs text-stone-500 dark:text-stone-400">
                               Your highest level title
                             </span>
                           </Tile>
@@ -268,26 +277,28 @@ function ItemTile({ item, kind, equipped, active, disabled, onEquip }: ItemTileP
       disabled={disabled}
       onSelect={() => onEquip(item.id)}
       hint={item.hint}
+      leading={
+        <>
+          {kind === "emblem" && (
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent/15 text-accent-text">
+              <Icon name={item.icon ?? "star"} className="h-5 w-5" />
+            </span>
+          )}
+          {kind === "banner" && (
+            <span
+              aria-hidden="true"
+              className={`h-9 w-14 shrink-0 rounded-lg bg-gradient-to-br ${bannerStyle(item.id)}`}
+            />
+          )}
+        </>
+      }
     >
-      {kind === "emblem" && (
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent/15 text-accent-text">
-          <Icon name={item.icon ?? "star"} className="h-5 w-5" />
-        </span>
-      )}
-      {kind === "banner" && (
-        <span
-          aria-hidden="true"
-          className={`h-9 w-14 shrink-0 rounded-lg bg-gradient-to-br ${bannerStyle(item.id)}`}
-        />
-      )}
-      <span className="min-w-0">
-        <span lang={kind === "title" ? "de" : undefined} className="block font-semibold">
-          {item.name}
-        </span>
-        {item.detail && (
-          <span className="block text-xs text-stone-500 dark:text-stone-400">{item.detail}</span>
-        )}
+      <span lang={kind === "title" ? "de" : undefined} className="block font-semibold">
+        {item.name}
       </span>
+      {item.detail && (
+        <span className="block text-xs text-stone-500 dark:text-stone-400">{item.detail}</span>
+      )}
     </Tile>
   );
 }
@@ -309,16 +320,15 @@ function AccentList({ items }: { items: Cosmetic[] }) {
                 className={`h-8 w-8 shrink-0 rounded-full ${item.unlocked ? "" : "opacity-40"}`}
                 style={{ backgroundColor: swatch?.color ?? "#78716c" }}
               />
-              <span className="min-w-0 flex-1 font-semibold">{item.name}</span>
-              <span className="flex shrink-0 items-center gap-1 text-xs text-stone-500 dark:text-stone-400">
-                {item.unlocked ? (
-                  "Unlocked"
-                ) : (
-                  <>
-                    <Icon name="lock" className="h-3.5 w-3.5" />
-                    {item.hint}
-                  </>
-                )}
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{item.name}</span>
+                <span className="block text-stone-500 dark:text-stone-400">
+                  {item.unlocked ? (
+                    <span className="mt-1 block text-xs">Unlocked</span>
+                  ) : (
+                    <LockHint hint={item.hint} />
+                  )}
+                </span>
               </span>
             </li>
           );
