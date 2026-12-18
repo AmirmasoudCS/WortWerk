@@ -260,3 +260,4 @@ web/frontend/dist/
 web/frontend/dev-dist/
 backups/
 *.dump
+.env.*
