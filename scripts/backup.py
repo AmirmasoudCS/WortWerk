@@ -69,11 +69,16 @@ def prune(folder: Path, keep_days: int = DEFAULT_KEEP_DAYS) -> list[Path]:
     return removed
 
 
-def backup(url: str, folder: Path = BACKUP_FOLDER, keep_days: int = DEFAULT_KEEP_DAYS) -> Path:
+def backup(
+    url: str,
+    folder: Path = BACKUP_FOLDER,
+    keep_days: int = DEFAULT_KEEP_DAYS,
+    prefix: str = "wortwerk",
+) -> Path:
     """Save a compressed dump of the database and return its path."""
 
     folder.mkdir(parents=True, exist_ok=True)
-    target = folder / f"wortwerk-{datetime.now():%Y-%m-%d-%H%M}.dump"
+    target = folder / f"{prefix}-{datetime.now():%Y-%m-%d-%H%M}.dump"
     partial = target.with_suffix(".partial")
 
     result = subprocess.run(
