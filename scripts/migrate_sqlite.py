@@ -1,3 +1,4 @@
+import argparse
 import sqlite3
 from pathlib import Path
 
@@ -21,8 +22,14 @@ TABLES = (
 ID_TABLES = TABLES[:4]
 
 
-def migrate(source: Path = SQLITE_DATABASE, url: str | None = None) -> dict[str, int]:
-    """Copy all data from SQLite into an empty PostgreSQL database.
+def migrate(
+    source: Path = SQLITE_DATABASE,
+    url: str | None = None,
+    tables: tuple[str, ...] = TABLES,
+) -> dict[str, int]:
+    """Copy the given tables (default: all) from SQLite into PostgreSQL.
+
+    The tables in the target database must be empty.
 
     Everything is copied in one transaction, so a failure changes nothing.
     """
@@ -40,11 +47,11 @@ def migrate(source: Path = SQLITE_DATABASE, url: str | None = None) -> dict[str,
             connection = db.connect()
 
             with connection.transaction():
-                for table in TABLES:
+                for table in tables:
                     if db.fetch_one(f"SELECT 1 FROM {table} LIMIT 1"):
                         raise SystemExit(f"The table {table} is not empty; nothing was copied.")
 
-                for table in TABLES:
+                for table in tables:
                     exists = old.execute(
                         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
                         (table,),
@@ -65,6 +72,9 @@ def migrate(source: Path = SQLITE_DATABASE, url: str | None = None) -> dict[str,
 
                 # New rows must get IDs after the copied ones.
                 for table in ID_TABLES:
+                    if table not in tables:
+                        continue
+
                     connection.execute(
                         f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), "
                         f"COALESCE(MAX(id), 0) + 1, false) FROM {table}"
@@ -78,7 +88,17 @@ def migrate(source: Path = SQLITE_DATABASE, url: str | None = None) -> dict[str,
 def main() -> None:
     """Run the migration and report what was copied."""
 
-    for table, count in migrate().items():
+    parser = argparse.ArgumentParser(description="Copy SQLite data to PostgreSQL.")
+    parser.add_argument(
+        "--tables",
+        nargs="+",
+        choices=TABLES,
+        default=TABLES,
+        help="Only copy these tables, for example: --tables vocabulary",
+    )
+    arguments = parser.parse_args()
+
+    for table, count in migrate(tables=tuple(arguments.tables)).items():
         print(f"{table}: {count} rows")
 
 
