@@ -249,3 +249,12 @@ dist-ssr
 
 to_agent.md
 AGENTS.md
+
+# WortWerk: secrets, data and build output
+.venv*/
+data/secret.key
+data/*.db
+data/*.db-*
+web/frontend/node_modules/
+web/frontend/dist/
+web/frontend/dev-dist/
