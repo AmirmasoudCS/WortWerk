@@ -258,3 +258,6 @@ data/*.db-*
 web/frontend/node_modules/
 web/frontend/dist/
 web/frontend/dev-dist/
+backups/
+*.dump
+.env.*

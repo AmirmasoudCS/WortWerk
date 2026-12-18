@@ -40,3 +40,10 @@ def test_refuses_a_database_with_data(db, old_database):
         migrate(old_database, TEST_URL)
 
     assert db.fetch_one("SELECT COUNT(*) AS count FROM users")["count"] == 1
+
+
+def test_copies_only_the_chosen_tables(db, old_database):
+    """A fresh start can copy the vocabulary without the users."""
+
+    assert migrate(old_database, TEST_URL, tables=("vocabulary",)) == {"vocabulary": 0}
+    assert db.fetch_one("SELECT COUNT(*) AS count FROM users")["count"] == 0
