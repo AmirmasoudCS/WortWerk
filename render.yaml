@@ -3,6 +3,7 @@ services:
     name: wortwerk
     runtime: docker
     plan: free
+    region: frankfurt
     healthCheckPath: /api/health
     envVars:
       - key: WORTWERK_SECRET
