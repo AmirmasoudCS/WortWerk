@@ -16,6 +16,9 @@ def _get_pool(url: str) -> ConnectionPool:
     """Return the connection pool for an address, creating it on first use."""
 
     if url not in _pools:
+        # A wrong address fails here at once, instead of the pool retrying.
+        psycopg.connect(url, connect_timeout=5).close()
+
         _pools[url] = ConnectionPool(
             url,
             min_size=1,
