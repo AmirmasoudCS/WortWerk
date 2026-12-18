@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: wortwerk
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: WORTWERK_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
