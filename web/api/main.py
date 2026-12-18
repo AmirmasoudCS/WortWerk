@@ -27,6 +27,7 @@ from src.vocabulary.repository import (
     InvalidArticleError,
     InvalidLevelError,
 )
+from web.api.security import ensure_secret
 from web.api.routes import auth, gamification, hints, practice, stats
 
 
@@ -52,6 +53,8 @@ ERROR_STATUS_CODES = {
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Make sure the database tables exist before serving requests."""
+
+    ensure_secret()
 
     with Database() as db:
         db.initialize_schema()
