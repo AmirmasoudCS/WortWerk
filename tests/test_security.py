@@ -58,3 +58,22 @@ def test_token_signed_with_another_secret_is_rejected(monkeypatch):
     monkeypatch.setattr(security, "_secret", None)
 
     assert security.verify_token(token) is None
+
+
+def test_production_needs_a_secret(monkeypatch):
+    """A hosted server refuses to start without WORTWERK_SECRET."""
+
+    monkeypatch.setenv("WORTWERK_ENV", "production")
+    monkeypatch.delenv("WORTWERK_SECRET")
+
+    with pytest.raises(RuntimeError):
+        security.ensure_secret()
+
+
+def test_production_accepts_the_environment_secret(monkeypatch):
+    """With a secret set, a hosted server starts and signs tokens."""
+
+    monkeypatch.setenv("WORTWERK_ENV", "production")
+    security.ensure_secret()
+
+    assert security.verify_token(security.create_token(5)) == 5
