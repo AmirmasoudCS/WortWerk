@@ -31,6 +31,10 @@ def _get_secret() -> bytes:
         _secret = from_env.encode("utf-8")
         return _secret
 
+    # A hosted server's files are lost on restart, which would log everyone out.
+    if os.environ.get("WORTWERK_ENV") == "production":
+        raise RuntimeError("WORTWERK_SECRET must be set in production.")
+
     if not SECRET_FILE.exists():
         SECRET_FILE.parent.mkdir(parents=True, exist_ok=True)
         SECRET_FILE.write_text(
@@ -45,6 +49,12 @@ def _get_secret() -> bytes:
     )
 
     return _secret
+
+
+def ensure_secret() -> None:
+    """Fail at start-up, not at the first login, when the secret is missing."""
+
+    _get_secret()
 
 
 def _sign(payload: str) -> str:
