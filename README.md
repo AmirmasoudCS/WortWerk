@@ -57,7 +57,7 @@ All the words are gathered from the **Starten Wir** book series.
 
 ## 🚀 Getting Started
 
-You need Python 3.10+ and [Node.js](https://nodejs.org/) (LTS). No database server is required.
+You need Python 3.10+ and [Node.js](https://nodejs.org/) (LTS). You also need [PostgreSQL](https://www.postgresql.org/download/) 16+. Create the local databases once with `psql -U postgres -f scripts/setup_postgres.sql`, or set `DATABASE_URL` to your own database.
 
 ```bash
 git clone https://github.com/AmirmasoudCS/WortWerk.git
@@ -73,6 +73,7 @@ cd web/frontend
 npm install
 npm run build
 cd ../..
+python -m scripts.wortwerk init
 uvicorn web.api.main:app --port 8000
 ```
 

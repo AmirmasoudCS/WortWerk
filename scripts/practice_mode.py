@@ -1,6 +1,5 @@
 import argparse
 
-from config.paths import SQLITE_DATABASE
 
 from src.database.database import Database
 from src.vocabulary.repository import VocabularyRepository
@@ -276,9 +275,7 @@ def main() -> None:
             "options cannot be used together."
         )
 
-    db = Database(
-        SQLITE_DATABASE
-    )
+    db = Database()
 
     repo = VocabularyRepository(
         db

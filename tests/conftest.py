@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from src.database.database import Database
@@ -9,12 +11,33 @@ from src.vocabulary.repository import VocabularyRepository
 from tests.helpers import FakeClock, seed_words
 
 
+TEST_URL = os.environ.get(
+    "TEST_DATABASE_URL",
+    "postgresql://wortwerk:wortwerk@127.0.0.1:5432/wortwerk_test",
+)
+
+
+def fresh_database() -> Database:
+    """Empty the test database and create the schema again."""
+
+    database = Database(TEST_URL)
+    name = database.fetch_one("SELECT current_database() AS name")["name"]
+
+    # The tables are dropped, so never run against a real database.
+    assert name.endswith("_test"), f"Refusing to wipe the database '{name}'."
+
+    database.execute("DROP SCHEMA public CASCADE")
+    database.execute("CREATE SCHEMA public")
+    database.initialize_schema()
+
+    return database
+
+
 @pytest.fixture
-def db(tmp_path):
+def db():
     """A fresh, empty database with the full schema."""
 
-    database = Database(tmp_path / "test.db")
-    database.initialize_schema()
+    database = fresh_database()
 
     yield database
 
@@ -71,22 +94,19 @@ def other_user_id(users):
 
 
 @pytest.fixture
-def api_db_path(tmp_path):
-    """Path of a fresh database used by the API tests."""
+def api_db_url():
+    """Address of a fresh database used by the API tests."""
 
-    path = tmp_path / "api.db"
+    fresh_database().close()
 
-    with Database(path) as database:
-        database.initialize_schema()
-
-    return path
+    return TEST_URL
 
 
 @pytest.fixture
-def api_words(api_db_path):
+def api_words(api_db_url):
     """Sample vocabulary stored in the API test database."""
 
-    with Database(api_db_path) as database:
+    with Database(api_db_url) as database:
         return seed_words(database)
 
 
@@ -105,7 +125,7 @@ def login_guard(fake_clock):
 
 
 @pytest.fixture
-def client(api_db_path, api_words, login_guard, monkeypatch):
+def client(api_db_url, api_words, login_guard, monkeypatch):
     """A test client whose API uses a temporary database.
 
     The client is deliberately not used as a context manager, so the
@@ -122,7 +142,7 @@ def client(api_db_path, api_words, login_guard, monkeypatch):
     monkeypatch.setattr(security, "_secret", None)
 
     async def override_get_db():
-        database = Database(api_db_path)
+        database = Database(api_db_url)
         database.connect()
 
         try:

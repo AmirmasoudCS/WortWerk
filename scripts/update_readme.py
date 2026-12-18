@@ -4,7 +4,9 @@ from datetime import date
 from pathlib import Path
 
 from config.constants import VALID_LEVELS
-from config.paths import ROOT, SQLITE_DATABASE
+import psycopg
+
+from config.paths import ROOT
 from src.database.database import Database
 
 README_PATH = ROOT / "README.md"
@@ -120,7 +122,7 @@ def replace_between(
 
 def update_readme(
     readme_path: Path = README_PATH,
-    db_path: Path = SQLITE_DATABASE,
+    database_url: str | None = None,
     check: bool = False,
     dry_run: bool = False,
     today: date | None = None,
@@ -128,14 +130,10 @@ def update_readme(
     """Refresh the vocabulary table in the README.
 
     Returns 0 on success (or when already up to date), 1 when --check
-    finds an outdated table and 2 when the database is missing.
+    finds an outdated table and 2 when the database cannot be read.
     """
 
     today = today or date.today()
-
-    if not Path(db_path).exists():
-        print(f"Database not found: {db_path}")
-        return 2
 
     # newline="" keeps the file's own line endings (LF or CRLF) untouched.
     with open(readme_path, encoding="utf-8", newline="") as file:
@@ -143,8 +141,12 @@ def update_readme(
 
     newline = "\r\n" if "\r\n" in text else "\n"
 
-    with Database(db_path) as db:
-        counts, skipped = count_words(db)
+    try:
+        with Database(database_url) as db:
+            counts, skipped = count_words(db)
+    except psycopg.Error as error:
+        print(f"Could not read the database: {error}")
+        return 2
 
     table = build_table(counts, newline)
 

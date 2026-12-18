@@ -1203,12 +1203,12 @@ def test_invalid_rounds_are_rejected(client):
         assert response.status_code == 422, body
 
 
-def test_api_uses_the_temporary_database(client, api_db_path):
+def test_api_uses_the_temporary_database(client, api_db_url):
     """Registering through the API writes to the temporary test database."""
 
     headers = login_headers(client)
 
-    with Database(api_db_path) as database:
+    with Database(api_db_url) as database:
         count = database.fetch_one("SELECT COUNT(*) AS count FROM users")["count"]
 
     assert headers
