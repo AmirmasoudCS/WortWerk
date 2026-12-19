@@ -1,103 +1,88 @@
 # WortWerk Roadmap 🇩🇪
 
-Ideas and planned features for future versions of WortWerk.
+Planned and finished features of the WortWerk web app (PWA). The command-line tool is described in [docs/cli.md](./docs/cli.md).
+
+## 🎯 Practice
+
+* [x] Practise the article of a word (der, die, das)
+* [x] Timed rounds of 5, 10, 20 or 30 words with a Start button and live clock
+* [x] Spaced repetition with review boxes
+* [x] Weak-word practice
+* [x] Article hints after a wrong answer
+* [x] Page with the ending rules and example words
+* [x] Keyboard shortcuts on larger screens
+* [x] Vibration on wrong answers (Android)
+* [ ] Words that accept two articles (for example der/das See)
 
 ## 📊 Statistics
 
-* [x] Add practice accuracy percentage
-* [x] Show vocabulary statistics
-* [x] Show word distribution by CEFR level
-* [x] Show word distribution by article
-* [x] Add a `stats` command
-* [x] Add a timer to practice stats
+* [x] Accuracy, speed and mastered words
+* [x] Statistics per article and per CEFR level
+* [x] 14-day activity chart
+* [x] Words to review and a review forecast
+* [x] Most common mix-ups between articles
+* [x] Round history with best rounds
+* [x] Searchable word list with a status for each word
+* [x] Answer history for each word
 
-## 🧠 Modes
+## 🏆 Motivation
 
-* [x] German word → Article
-* [x] German → English
-* [x] English → German
-* [x] Plural exercises
-* [ ] Fill-in-the-blank exercises
+* [x] Points and levels
+* [x] Achievements with bronze, silver and gold tiers
+* [x] Unlockable titles, emblems, banners and accent colours
+* [x] Time zone setting, daily goal and streaks
+* [x] Daily quests with bonus points
+* [x] Weekly quests with bonus points
+* [ ] Weekly recap
+* [ ] Leaderboard among profiles (opt-in, privacy decision first)
+* [ ] Store points instead of recalculating them from the whole history
 
-## 🧪 Quiz
+## 👤 Profiles & Security
 
-- [x] Implement quiz mode
-- [x] Add quiz history
-- [x] Support all practice question types
-- [x] Implement default quiz modes (short, medium, long) 
-- [x] Implement quiz template saving and loading
+* [x] Profiles with username and password
+* [x] Change password and delete account
+* [x] Login rate limiting
+* [ ] Sign out other devices after a password change
+* [ ] Password reset
+* [ ] Privacy policy page
 
-## 🔎 Search
+## 🎨 Look & Feel
 
-* [x] Search German vocabulary
-* [x] Search English translations
-* [x] Search by partial word
-* [x] Add a `search` command
+* [x] Mobile-first layout, installable as an app
+* [x] Desktop layout with a side menu
+* [x] Light, dark and system theme
+* [x] Accent colours
+* [ ] More themes
+* [ ] Interface in other languages
 
-## 🔥 Weak-Word Practice
+## ☁️ Hosting & Operations
 
-* [x] Track incorrectly answered words
-* [x] Add a weak-word practice mode
-* [x] Prioritize frequently missed words
-* [x] Add a `--weak` practice option
+* [x] PostgreSQL database
+* [x] Docker image and Render Blueprint
+* [x] Live app with HTTPS (Render and Neon, Frankfurt)
+* [x] Scheduled local backups and a restore script
+* [x] Monitoring queries for the database
+* [ ] Automatic backups stored outside the laptop
+* [ ] Custom domain
+* [ ] Paid hosting without sleep time, if the app grows
 
-## 📈 Practice History
+## 📶 Offline
 
-* [x] Store practice session results
-* [x] Track correct and incorrect answers
-* [x] Track accuracy over time
-* [x] Show previous practice sessions
-* [x] Show improvement over time
-* [x] Store per-word practice results
-* [x] Track performance by practice mode
+* [ ] Offline mode: queue answers and sync them later
 
-## 🎯 Daily Practice
+## 🧪 Quality
 
-* [ ] Add a daily practice mode
-* [ ] Generate a daily word set
-* [ ] Support daily practice goals
-* [ ] Add practice streaks
-
-## 🗓️ Spaced Repetition
-
-* [ ] Introduce word learning states
-* [ ] Track when words should be reviewed
-* [ ] Implement a simple spaced-repetition algorithm
-* [ ] Prioritize words that need review
-* [ ] Add a dedicated review mode
-
-## 📥 Import & Export
-
-* [ ] Import vocabulary from CSV
-* [x] Export vocabulary to CSV
-* [x] Export vocabulary to PDF
-* [x] Export vocabulary to Excel
-* [ ] Validate imported vocabulary
-* [ ] Handle duplicate words during import
-
-## 🎨 CLI Improvements
-
-* [x] Add progress indicators
-* [ ] Improve practice question layout
-* [x] Add more visual feedback
-* [x] Improve interactive menus
-
-## 🧩 Vocabulary Improvements
-
-* [ ] Add notes/examples to vocabulary
-* [ ] Add example sentences
-* [ ] Support additional word metadata
-* [ ] Improve vocabulary filtering
-* [ ] Add more advanced search options
-* [ ] Somehow manage multiple meanings for the words
+* [x] Backend and frontend test suites
+* [ ] Fix the remaining ESLint errors
+* [ ] GitHub Actions: run all tests on every push
+* [ ] Coverage report
+* [ ] A few Playwright browser tests for the main journey
 
 ## 🔮 Long-Term Ideas
 
-* [x] Expand beyond article practice
-* [ ] Build a more complete German vocabulary trainer
-* [ ] Add configurable learning goals
-* [ ] Support more advanced German exercises
-* [x] Consider a graphical interface in the future / PWA
+* [ ] Add A2 and B1 vocabulary
+* [ ] Import vocabulary from a CSV file
+* [ ] Go beyond articles (plurals, translations) in the web app
 
 ---
 
