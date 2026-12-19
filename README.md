@@ -10,6 +10,29 @@
 
 WortWerk is a personal project I'm building while learning German. The web app does one thing: it helps you get the article right, on your phone, tablet or laptop. A separate [command-line tool](./docs/cli.md) manages the vocabulary and offers more practice modes.
 
+## 🌍 Live App
+
+**Try it: [https://YOUR-APP.onrender.com](https://YOUR-APP.onrender.com)**
+
+Create a free profile and start practising. You can install it on your phone: on Android choose **Install app** in Chrome's menu, on iPhone use **Share → Add to Home Screen**.
+
+The app runs on free hosting, so after a quiet period the first page can take up to a minute to load.
+
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="./assets/images/screenshots/practice.png" width="220" alt="Practice round"><br><sub>Practice</sub></td>
+    <td align="center"><img src="./assets/images/screenshots/quests.png" width="220" alt="Daily and weekly quests"><br><sub>Quests</sub></td>
+    <td align="center"><img src="./assets/images/screenshots/profile.png" width="220" alt="Profile and statistics"><br><sub>Profile</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="./assets/images/screenshots/awards.png" width="220" alt="Achievements and collection"><br><sub>Awards</sub></td>
+    <td align="center"><img src="./assets/images/screenshots/words.png" width="220" alt="Word list"><br><sub>Word list</sub></td>
+    <td align="center"><img src="./assets/images/screenshots/themes.png" width="220" alt="Dark theme and accent colours"><br><sub>Themes</sub></td>
+  </tr>
+</table>
+
 ## ✨ Features
 
 **Practice**
@@ -55,6 +78,24 @@ All the words are gathered from the **Starten Wir** book series.
 > The vocabulary dataset is continuously growing alongside my German-learning journey.
 > Run `python -m scripts.wortwerk stats` to view the current statistics, or `python -m scripts.update_readme` to refresh the table above (see [CLI docs](./docs/cli.md#-maintenance)).
 
+## ☁️ Deployment
+
+The live app runs on free hosting:
+
+| Part | Service |
+| :-- | :-- |
+| App (API and web app in one Docker container) | [Render](https://render.com), Frankfurt |
+| Database | [Neon](https://neon.com) PostgreSQL, Frankfurt |
+| Code | GitHub, deployed through the Render Blueprint in [`render.yaml`](./render.yaml) |
+
+**Built with:** Python, FastAPI, PostgreSQL, React, TypeScript, Vite, Tailwind CSS and Docker.
+
+The [`Dockerfile`](./Dockerfile) builds the React app and serves it from the API. Render needs two settings: `DATABASE_URL` (your PostgreSQL address) and `WORTWERK_SECRET` (a long random text that signs logins; the Blueprint generates it). The API refuses to start in production without it.
+
+To host your own copy, fork the repository, create a Neon database, choose **New → Blueprint** on Render and enter `DATABASE_URL`. Then load the vocabulary from your computer with `python -m scripts.migrate_sqlite --tables vocabulary`.
+
+**Backups:** `python -m scripts.backup` saves a dump of the hosted database to `backups/` (a Windows task can run it daily with `scripts/schedule_backup.ps1`), and `python -m scripts.restore` restores one. Dumps contain password hashes and are never committed.
+
 ## 🚀 Getting Started
 
 You need Python 3.10+ and [Node.js](https://nodejs.org/) (LTS). You also need [PostgreSQL](https://www.postgresql.org/download/) 16+. Create the local databases once with `psql -U postgres -f scripts/setup_postgres.sql`, or set `DATABASE_URL` to your own database.
@@ -97,7 +138,7 @@ See [tests/README.md](./tests/README.md) for details.
 ## 📚 More
 
 - [Command-line tool](./docs/cli.md)
-- [Roadmap](./roadmap.md) - hosting comes next
+- [Roadmap](./roadmap.md)
 - [Contributing](./CONTRIBUTING.md)
 
 ## ⚖️ License
