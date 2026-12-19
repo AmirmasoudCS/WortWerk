@@ -12,7 +12,7 @@ WortWerk is a personal project I'm building while learning German. The web app d
 
 ## 🌍 Live App
 
-**Try it: [https://YOUR-APP.onrender.com](https://YOUR-APP.onrender.com)**
+**Try it: [https://wortwerk.onrender.com](https://wortwerk.onrender.com)**
 
 Create a free profile and start practising. You can install it on your phone: on Android choose **Install app** in Chrome's menu, on iPhone use **Share → Add to Home Screen**.
 
@@ -56,7 +56,7 @@ The app runs on free hosting, so after a quiet period the first page can take up
 
 **Your app**
 
-- Password-protected profiles; change your password or delete your account at any time.
+- Password-protected profiles; no email address is needed. Change your password or delete your account at any time.
 - Light and dark themes, accent colours, and vibration on wrong answers (Android).
 
 ## 📊 Current Vocabulary
@@ -94,7 +94,7 @@ The live app runs on free hosting:
 
 The [`Dockerfile`](./Dockerfile) builds the React app and serves it from the API. Render needs two settings: `DATABASE_URL` (your PostgreSQL address) and `WORTWERK_SECRET` (a long random text that signs logins; the Blueprint generates it). The API refuses to start in production without it.
 
-To host your own copy, fork the repository, create a Neon database, choose **New → Blueprint** on Render and enter `DATABASE_URL`. Then load the vocabulary from your computer with `python -m scripts.migrate_sqlite --tables vocabulary`.
+To host your own copy, fork the repository, create a Neon database, choose **New → Blueprint** on Render and enter `DATABASE_URL`. The tables are created on the first start. The vocabulary is not part of the repository, so add your own words with `python -m scripts.wortwerk add` (see the [CLI docs](./docs/cli.md)).
 
 **Backups:** `python -m scripts.backup` saves a dump of the hosted database to `backups/` (a Windows task can run it daily with `scripts/schedule_backup.ps1`), and `python -m scripts.restore` restores one. Dumps contain password hashes and are never committed.
 
@@ -120,7 +120,7 @@ python -m scripts.wortwerk init
 uvicorn web.api.main:app --port 8000
 ```
 
-Open `http://localhost:8000`.
+The app needs words to practise: add them with `python -m scripts.wortwerk add` (see the [CLI docs](./docs/cli.md)). Then open `http://localhost:8000`.
 
 For development, run `uvicorn web.api.main:app --reload` in one terminal and `npm run dev` (inside `web/frontend`) in another, then open the address Vite prints. API documentation is at `http://localhost:8000/docs`.
 
@@ -135,7 +135,7 @@ pytest                          # backend, from the project root
 cd web/frontend && npm test     # frontend
 ```
 
-See [tests/README.md](./tests/README.md) for details.
+The backend tests use the separate `wortwerk_test` database, which the same setup script creates, and they wipe it on every run. See [tests/README.md](./tests/README.md) for details.
 
 ## 📚 More
 
