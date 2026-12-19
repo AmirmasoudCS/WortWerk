@@ -74,7 +74,7 @@ The current WortWerk vocabulary dataset is organized by German article and CEFR 
 
 <!-- vocabulary-table:end -->
 
-All the words are gathered from the **Starten Wir** book series.
+The words in the live web app are gathered from the **Starten Wir** book series. They are not included in this repository, so if you clone it you need to add your own words with `python -m scripts.wortwerk add` (see [Getting Started](#-getting-started)).
 
 > **Dataset snapshot:** <!-- vocabulary-snapshot:start -->December 2026<!-- vocabulary-snapshot:end -->
 > The vocabulary dataset is continuously growing alongside my German-learning journey.
