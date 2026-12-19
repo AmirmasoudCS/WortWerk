@@ -22,14 +22,16 @@ The app runs on free hosting, so after a quiet period the first page can take up
 
 <table>
   <tr>
-    <td align="center"><img src="./assets/images/screenshots/practice.png" width="220" alt="Practice round"><br><sub>Practice</sub></td>
-    <td align="center"><img src="./assets/images/screenshots/quests.png" width="220" alt="Daily and weekly quests"><br><sub>Quests</sub></td>
-    <td align="center"><img src="./assets/images/screenshots/profile.png" width="220" alt="Profile and statistics"><br><sub>Profile</sub></td>
+    <td align="center"><img src="./assets/images/screenshots/practice.png" width="200" alt="A practice round"><br><sub>Practice</sub></td>
+    <td align="center"><img src="./assets/images/screenshots/quests.png" width="200" alt="Daily and weekly quests"><br><sub>Quests</sub></td>
+    <td align="center"><img src="./assets/images/screenshots/profile.png" width="200" alt="Profile with daily goal and level"><br><sub>Profile</sub></td>
+    <td align="center"><img src="./assets/images/screenshots/words.png" width="200" alt="Word list with status per word"><br><sub>Word list</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="./assets/images/screenshots/awards.png" width="220" alt="Achievements and collection"><br><sub>Awards</sub></td>
-    <td align="center"><img src="./assets/images/screenshots/words.png" width="220" alt="Word list"><br><sub>Word list</sub></td>
-    <td align="center"><img src="./assets/images/screenshots/themes.png" width="220" alt="Dark theme and accent colours"><br><sub>Themes</sub></td>
+    <td align="center"><img src="./assets/images/screenshots/achievements.png" width="200" alt="Achievements"><br><sub>Achievements</sub></td>
+    <td align="center"><img src="./assets/images/screenshots/badges.png" width="200" alt="Emblem collection"><br><sub>Collection</sub></td>
+    <td align="center"><img src="./assets/images/screenshots/dark_theme.png" width="200" alt="Dark theme with pink accent"><br><sub>Dark theme</sub></td>
+    <td align="center"><img src="./assets/images/screenshots/light_theme.png" width="200" alt="Light theme with pink accent"><br><sub>Light theme</sub></td>
   </tr>
 </table>
 
