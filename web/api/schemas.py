@@ -43,6 +43,7 @@ class AuthResponse(BaseModel):
 
     token: str
     user: UserOut
+    recovery_code: str | None = None
 
 
 class QuestionOut(BaseModel):
@@ -140,3 +141,18 @@ class DailyUpdate(BaseModel):
 
     timezone: str | None = Field(default=None, max_length=64)
     daily_goal: int | None = None
+
+
+
+class RecoveryCodeRequest(BaseModel):
+    """Body of a request for a new recovery code."""
+
+    password: str
+
+
+class ResetWithCodeRequest(BaseModel):
+    """Body of a password reset with a recovery code."""
+
+    username: str
+    recovery_code: str
+    new_password: str
