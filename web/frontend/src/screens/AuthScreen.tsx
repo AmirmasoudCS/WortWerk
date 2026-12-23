@@ -3,6 +3,9 @@ import type { FormEvent } from "react";
 
 import { login, register } from "../api";
 import type { User } from "../api";
+import PrivacyPolicy from "../components/PrivacyPolicy";
+import RecoveryCodePanel from "../components/RecoveryCodePanel";
+import ResetPasswordForm from "../components/ResetPasswordForm";
 
 type Props = {
   onAuthenticated: (user: User) => void;
@@ -14,7 +17,8 @@ const INPUT_CLASSES =
   "dark:border-stone-700 dark:bg-stone-900";
 
 export default function AuthScreen({ onAuthenticated }: Props) {
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register" | "forgot" | "privacy">("login");
+  const [pending, setPending] = useState<{ user: User; code: string } | null>(null);
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
@@ -29,11 +33,14 @@ export default function AuthScreen({ onAuthenticated }: Props) {
     setBusy(true);
 
     try {
-      const user = isRegister
-        ? await register(username.trim(), password, displayName.trim())
-        : await login(username.trim(), password);
+      if (isRegister) {
+        const created = await register(username.trim(), password, displayName.trim());
 
-      onAuthenticated(user);
+        // The profile is shown after the user has seen the recovery code.
+        setPending({ user: created.user, code: created.recoveryCode });
+      } else {
+        onAuthenticated(await login(username.trim(), password));
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Something went wrong.");
     } finally {
@@ -59,63 +66,106 @@ export default function AuthScreen({ onAuthenticated }: Props) {
           <span className="font-semibold text-das">das</span>?
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-10 space-y-4">
-          <input
-            className={INPUT_CLASSES}
-            type="text"
-            placeholder="Username"
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-            autoComplete="username"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            required
-          />
-
-          {isRegister && (
-            <input
-              className={INPUT_CLASSES}
-              type="text"
-              placeholder="Display name (optional)"
-              value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
-              autoComplete="nickname"
+        {pending ? (
+          <div className="mt-8">
+            <RecoveryCodePanel
+              code={pending.code}
+              buttonLabel="Continue"
+              onDone={() => onAuthenticated(pending.user)}
             />
-          )}
+          </div>
+        ) : mode === "forgot" ? (
+          <ResetPasswordForm onBack={() => setMode("login")} />
+        ) : mode === "privacy" ? (
+          <div className="mt-8 space-y-4">
+            <PrivacyPolicy />
+            <button
+              type="button"
+              onClick={() => setMode("login")}
+              className="w-full rounded-xl bg-stone-100 py-3 font-semibold dark:bg-stone-800"
+            >
+              Back
+            </button>
+          </div>
+        ) : (
+          <>
+            <form onSubmit={handleSubmit} className="mt-10 space-y-4">
+              <input
+                className={INPUT_CLASSES}
+                type="text"
+                placeholder="Username"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                required
+              />
 
-          <input
-            className={INPUT_CLASSES}
-            type="password"
-            placeholder={isRegister ? "Password (min. 8 characters)" : "Password"}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete={isRegister ? "new-password" : "current-password"}
-            required
-          />
+              {isRegister && (
+                <input
+                  className={INPUT_CLASSES}
+                  type="text"
+                  placeholder="Display name (optional)"
+                  value={displayName}
+                  onChange={(event) => setDisplayName(event.target.value)}
+                  autoComplete="nickname"
+                />
+              )}
 
-          {error && (
-            <p role="alert" className="text-sm font-medium text-die dark:text-rose-400">
-              {error}
-            </p>
-          )}
+              <input
+                className={INPUT_CLASSES}
+                type="password"
+                placeholder={isRegister ? "Password (min. 8 characters)" : "Password"}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete={isRegister ? "new-password" : "current-password"}
+                required
+              />
 
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full rounded-xl bg-accent py-3.5 text-lg font-semibold text-accent-fg active:scale-[0.98] disabled:opacity-60"
-          >
-            {busy ? "Please wait…" : isRegister ? "Create profile" : "Log in"}
-          </button>
-        </form>
+              {error && (
+                <p role="alert" className="text-sm font-medium text-die dark:text-rose-400">
+                  {error}
+                </p>
+              )}
 
-        <button
-          type="button"
-          onClick={switchMode}
-          className="mt-6 text-center text-stone-500 underline-offset-4 hover:underline dark:text-stone-400"
-        >
-          {isRegister ? "I already have a profile" : "Create a new profile"}
-        </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full rounded-xl bg-accent py-3.5 text-lg font-semibold text-accent-fg active:scale-[0.98] disabled:opacity-60"
+              >
+                {busy ? "Please wait…" : isRegister ? "Create profile" : "Log in"}
+              </button>
+            </form>
+
+            <button
+              type="button"
+              onClick={switchMode}
+              className="mt-6 text-center text-stone-500 underline-offset-4 hover:underline dark:text-stone-400"
+            >
+              {isRegister ? "I already have a profile" : "Create a new profile"}
+            </button>
+
+            {!isRegister && (
+              <button
+                type="button"
+                onClick={() => setMode("forgot")}
+                className="mt-4 text-center text-stone-500 underline-offset-4 hover:underline dark:text-stone-400"
+              >
+                Forgot your password?
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setMode("privacy")}
+              className="mt-6 text-center text-sm text-stone-400 underline-offset-4 hover:underline dark:text-stone-500"
+            >
+              Privacy
+            </button>
+          </>
+        )}
       </div>
     </div>
   );
