@@ -56,7 +56,7 @@ describe("AuthScreen", () => {
   });
 
   it("creates a profile with an optional display name", async () => {
-    register.mockResolvedValue(makeUser());
+    register.mockResolvedValue({ user: makeUser(), recoveryCode: "ABCD-EFGH-JKMN-PQRS" });
     const { user, onAuthenticated } = renderAuth();
 
     expect(screen.queryByPlaceholderText("Display name (optional)")).toBeNull();
@@ -68,7 +68,37 @@ describe("AuthScreen", () => {
     await user.click(screen.getByRole("button", { name: "Create profile" }));
 
     expect(register).toHaveBeenCalledWith("anna", "geheim123", "Anna K.");
-    expect(onAuthenticated).toHaveBeenCalled();
+    expect(await screen.findByText("ABCD-EFGH-JKMN-PQRS")).toBeInTheDocument();
+    expect(onAuthenticated).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("checkbox", { name: "I saved my recovery code" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(onAuthenticated).toHaveBeenCalledOnce();
+  });
+
+  it("opens the forgot-password form and goes back", async () => {
+    const { user } = renderAuth();
+
+    await user.click(screen.getByRole("button", { name: "Forgot your password?" }));
+
+    expect(screen.getByPlaceholderText("Recovery code")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Back to log in" }));
+
+    expect(screen.getByRole("button", { name: "Log in" })).toBeInTheDocument();
+  });
+
+  it("shows the privacy page without logging in", async () => {
+    const { user } = renderAuth();
+
+    await user.click(screen.getByRole("button", { name: "Privacy" }));
+
+    expect(screen.getByRole("heading", { name: "What is stored" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+
+    expect(screen.getByRole("button", { name: "Log in" })).toBeInTheDocument();
   });
 
   it("can switch back from registering to logging in", async () => {

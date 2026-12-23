@@ -94,3 +94,9 @@ CREATE TABLE IF NOT EXISTS user_quest_rewards (
 
     PRIMARY KEY (user_id, quest_id, day)
 );
+
+CREATE TABLE IF NOT EXISTS user_recovery (
+    user_id INTEGER PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL,
+    created_at TEXT DEFAULT to_char(timezone('utc', clock_timestamp()), 'YYYY-MM-DD HH24:MI:SS')
+);

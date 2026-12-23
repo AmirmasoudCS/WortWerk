@@ -21,6 +21,7 @@ from src.users.repository import (
     IncorrectPasswordError,
     InvalidPasswordError,
     InvalidUsernameError,
+    InvalidRecoveryCodeError,
     UserNotFoundError,
 )
 from src.vocabulary.repository import (
@@ -44,6 +45,7 @@ ERROR_STATUS_CODES = {
     InvalidLevelError: 422,
     InvalidRoundError: 422,
     InvalidDailySettingError: 422,
+    InvalidRecoveryCodeError: 403,
     WordNotFoundError: 404,
     UnknownCosmeticError: 422,
     CosmeticLockedError: 403,
