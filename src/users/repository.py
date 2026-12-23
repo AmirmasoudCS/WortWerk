@@ -2,12 +2,15 @@ import hashlib
 import hmac
 import os
 import re
+import secrets
 
 from src.database.database import Database
 
 
 USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9_]{3,20}$")
 MIN_PASSWORD_LENGTH = 8
+RECOVERY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+RECOVERY_LENGTH = 16
 
 
 class DuplicateUserError(Exception):
@@ -24,6 +27,10 @@ class InvalidPasswordError(Exception):
 
 class IncorrectPasswordError(Exception):
     """Raised when the current password given for a change is wrong."""
+
+
+class InvalidRecoveryCodeError(Exception):
+    """Raised when the username or the recovery code is wrong."""
 
 
 class UserNotFoundError(Exception):
@@ -119,6 +126,82 @@ class UserRepository:
                 user_id,
             ),
         )
+
+    def set_password(self, user_id: int, new_password: str) -> None:
+        """Replace a user's password without the current one (after a reset link)."""
+
+        self._require_user(user_id)
+        self._validate_password(new_password)
+
+        self.db.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?",
+            (self._hash_password(new_password), user_id),
+        )
+
+    @classmethod
+    def check_password_rules(cls, password: str) -> None:
+        """Raise InvalidPasswordError if the password is not allowed."""
+
+        cls._validate_password(password)
+
+    def create_recovery_code(self, user_id: int) -> str:
+        """Create a new recovery code, replacing any old one, and return it.
+
+        Only a hash is stored, so the code can be shown just once.
+        """
+
+        self._require_user(user_id)
+
+        raw = "".join(secrets.choice(RECOVERY_ALPHABET) for _ in range(RECOVERY_LENGTH))
+
+        self.db.execute(
+            """
+            INSERT INTO user_recovery (user_id, code_hash)
+            VALUES (?, ?)
+            ON CONFLICT (user_id) DO UPDATE SET
+                code_hash = excluded.code_hash,
+                created_at = to_char(timezone('utc', clock_timestamp()), 'YYYY-MM-DD HH24:MI:SS')
+            """,
+            (user_id, self._hash_password(raw)),
+        )
+
+        return "-".join(raw[index:index + 4] for index in range(0, RECOVERY_LENGTH, 4))
+
+    def has_recovery_code(self, user_id: int) -> bool:
+        """Check whether the user has a recovery code."""
+
+        return self.db.fetch_one(
+            "SELECT 1 AS found FROM user_recovery WHERE user_id = ?",
+            (user_id,),
+        ) is not None
+
+    def reset_with_code(self, username: str, code: str, new_password: str) -> str:
+        """Set a new password with a recovery code and return the next code.
+
+        The same error is raised for an unknown user, a user without a
+        code and a wrong code.
+        """
+
+        normalized = re.sub(r"[\s-]", "", code).upper()
+        user = self.get_by_username(username)
+        row = None
+
+        if user is not None:
+            row = self.db.fetch_one(
+                "SELECT code_hash FROM user_recovery WHERE user_id = ?",
+                (user["id"],),
+            )
+
+        if row is None:
+            self._hash_password(normalized)  # same work as a real check
+            raise InvalidRecoveryCodeError("The username or recovery code is not correct.")
+
+        if not self._verify_password(normalized, row["code_hash"]):
+            raise InvalidRecoveryCodeError("The username or recovery code is not correct.")
+
+        self.set_password(user["id"], new_password)
+
+        return self.create_recovery_code(user["id"])
 
     def delete_user(self, user_id: int, password: str) -> None:
         """Delete a user and all their progress after checking the password."""

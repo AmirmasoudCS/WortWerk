@@ -163,6 +163,7 @@ export type PracticeMode = "regular" | "weak";
 type AuthResponse = {
   token: string;
   user: User;
+  recovery_code?: string | null;
 };
 
 const TOKEN_KEY = "wortwerk_token";
@@ -249,7 +250,7 @@ export async function register(
   username: string,
   password: string,
   displayName: string,
-): Promise<User> {
+): Promise<{ user: User; recoveryCode: string }> {
   const data = await request<AuthResponse>("/auth/register", {
     method: "POST",
     body: JSON.stringify({
@@ -261,7 +262,7 @@ export async function register(
 
   saveToken(data.token);
 
-  return data.user;
+  return { user: data.user, recoveryCode: data.recovery_code ?? "" };
 }
 
 export async function login(username: string, password: string): Promise<User> {
@@ -552,4 +553,36 @@ export function updateDaily(changes: {
     method: "PUT",
     body: JSON.stringify(changes),
   });
+}
+
+export async function resetWithCode(
+  username: string,
+  recoveryCode: string,
+  newPassword: string,
+): Promise<string> {
+  const data = await request<{ recovery_code: string }>("/auth/reset-with-code", {
+    method: "POST",
+    body: JSON.stringify({
+      username,
+      recovery_code: recoveryCode,
+      new_password: newPassword,
+    }),
+  });
+
+  return data.recovery_code;
+}
+
+export async function hasRecoveryCode(): Promise<boolean> {
+  const data = await request<{ has_code: boolean }>("/auth/recovery-code");
+
+  return data.has_code;
+}
+
+export async function createRecoveryCode(password: string): Promise<string> {
+  const data = await request<{ recovery_code: string }>("/auth/recovery-code", {
+    method: "POST",
+    body: JSON.stringify({ password }),
+  });
+
+  return data.recovery_code;
 }

@@ -25,6 +25,8 @@ import type {
   WeakWord,
 } from "../api";
 import AccountSettings from "../components/AccountSettings";
+import PrivacyPolicy from "../components/PrivacyPolicy";
+import RecoveryCodeSettings from "../components/RecoveryCodeSettings";
 import AppearanceSettings from "../components/AppearanceSettings";
 import ForecastCard from "../components/ForecastCard";
 import DailyCard from "../components/DailyCard";
@@ -419,7 +421,16 @@ export default function ProfileScreen({
         unlockable={data ? data.cosmetics.items.filter((item) => item.type === "accent") : []}
       />
 
+      <RecoveryCodeSettings />
+
       <AccountSettings onLogout={onLogout} />
+
+      <details className="rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
+        <summary className="cursor-pointer font-semibold">Privacy</summary>
+        <div className="mt-4">
+          <PrivacyPolicy />
+        </div>
+      </details>
 
       <button
         type="button"
