@@ -82,6 +82,12 @@ class Database:
 
         return self.connect().execute(self._translate(query), params)
 
+    def execute_many(self, query: str, rows: list[tuple]) -> None:
+        """Run one statement for many rows at once."""
+
+        with self.connect().cursor() as cursor:
+            cursor.executemany(self._translate(query), rows)
+
     def fetch_all(self, query: str, params: tuple = ()) -> list[dict]:
         """Return every row of a query."""
 
