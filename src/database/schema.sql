@@ -100,3 +100,16 @@ CREATE TABLE IF NOT EXISTS user_recovery (
     code_hash TEXT NOT NULL,
     created_at TEXT DEFAULT to_char(timezone('utc', clock_timestamp()), 'YYYY-MM-DD HH24:MI:SS')
 );
+
+CREATE TABLE IF NOT EXISTS user_points_state (
+    user_id INTEGER PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    version INTEGER NOT NULL,
+    state TEXT NOT NULL,
+    updated_at TEXT DEFAULT to_char(timezone('utc', clock_timestamp()), 'YYYY-MM-DD HH24:MI:SS')
+);
+
+CREATE TABLE IF NOT EXISTS answer_awards (
+    attempt_id INTEGER PRIMARY KEY REFERENCES article_attempts (id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    parts TEXT NOT NULL
+);

@@ -2,7 +2,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from src.database.database import Database
-from src.gamification.points import replay_points
+from src.progress.srs import TIMESTAMP_FORMAT
 from src.gamification.rules import (
     DAILY_QUESTS,
     QUEST_POINTS,
@@ -63,20 +63,27 @@ class DailyRepository:
             for attempt in attempts
         ]
 
-    def claim_quests(self, user_id: int) -> None:
+    def claim_quests(self, user_id: int) -> int:
         """Store the reward of each quest completed on the latest answer's day.
 
         A quest is only paid for a day after its last paid day, so moving
-        between time zones cannot pay it twice.
+        between time zones cannot pay it twice. Returns the points paid now.
+        Only the last few days of answers are read.
         """
 
-        attempts = self._attempts(user_id)
+        latest = self.db.fetch_one(
+            "SELECT created_at FROM article_attempts WHERE user_id = ? ORDER BY id DESC LIMIT 1",
+            (user_id,),
+        )
 
-        if not attempts:
-            return
+        if latest is None:
+            return 0
 
+        anchor = datetime.strptime(latest["created_at"], TIMESTAMP_FORMAT)
+        attempts = self._recent_attempts(user_id, anchor)
         days = self.local_days(user_id, attempts)
         today = days[-1]
+        paid_now = 0
 
         for quests, start, reward in self._periods(today):
             values = self._quest_values(attempts, days, start, today)
@@ -101,6 +108,9 @@ class DailyRepository:
                     """,
                     (user_id, quest_id, start.isoformat(), attempts[-1]["id"], reward),
                 )
+                paid_now += reward
+
+        return paid_now
 
     def get_daily(self, user_id: int, now: datetime | None = None) -> dict:
         """Return the settings, today's progress and the streaks."""
@@ -111,16 +121,16 @@ class DailyRepository:
         zone = ZoneInfo(zone_name or "UTC")
         today = (now or datetime.now(timezone.utc)).astimezone(zone).date()
 
-        attempts = self._attempts(user_id)
+        current_time = now or datetime.now(timezone.utc)
+        attempts = self._recent_attempts(user_id, current_time.replace(tzinfo=None))
         days = self.local_days(user_id, attempts)
         daily_quests, weekly_quests = (
             self._describe(user_id, attempts, days, today, period)
             for period in self._periods(today)
         )
-        current_time = now or datetime.now(timezone.utc)
         week_start = today - timedelta(days=today.weekday())
 
-        current, best = streaks(set(days), today)
+        current, best = streaks(self._all_days(user_id, zone_name or "UTC"), today)
 
         return {
             "timezone": zone_name,
@@ -217,32 +227,55 @@ class DailyRepository:
 
         return self.get_daily(user_id)
 
-    def _attempts(self, user_id: int):
-        """Return the user's answers, oldest first."""
+    def _recent_attempts(self, user_id: int, anchor: datetime):
+        """Return the answers of the last 9 days before anchor, oldest first.
+
+        That reaches back to the start of the current week in any time
+        zone. Each row says whether the answer was a review (from the
+        saved awards), which the review quests count.
+        """
+
+        cutoff = (anchor - timedelta(days=9)).strftime(TIMESTAMP_FORMAT)
 
         return self.db.fetch_all(
             """
-            SELECT id, word_id, is_correct, created_at
+            SELECT a.id, a.word_id, a.is_correct, a.created_at,
+                (l.parts::jsonb ->> 'reviews') IS NOT NULL AS review
+            FROM article_attempts AS a
+            LEFT JOIN answer_awards AS l ON l.attempt_id = a.id
+            WHERE a.user_id = ? AND a.created_at >= ?
+            ORDER BY a.id ASC
+            """,
+            (user_id, cutoff),
+        )
+
+    def _all_days(self, user_id: int, zone_name: str) -> set[date]:
+        """Return every local day on which the user answered something."""
+
+        rows = self.db.fetch_all(
+            """
+            SELECT DISTINCT
+                ((created_at::timestamp AT TIME ZONE 'UTC') AT TIME ZONE ?)::date AS day
             FROM article_attempts
             WHERE user_id = ?
-            ORDER BY id ASC
             """,
-            (user_id,),
+            (zone_name, user_id),
         )
+
+        return {row["day"] for row in rows}
 
     @staticmethod
     def _quest_values(attempts, days: list[date], start: date, end: date) -> dict[str, int]:
         """Return how far each quest has got between the two days."""
 
-        entries = replay_points(attempts, [])["answers"]
         answers = reviews = run = best_run = 0
 
-        for attempt, entry, day in zip(attempts, entries, days):
+        for attempt, day in zip(attempts, days):
             if not start <= day <= end:
                 continue
 
             answers += 1
-            reviews += "reviews" in entry["parts"]
+            reviews += bool(attempt["review"])
             run = run + 1 if attempt["is_correct"] else 0
             best_run = max(best_run, run)
 

@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as api from "../api";
 import { makeUser } from "../test/helpers";
@@ -27,6 +27,10 @@ function renderAuth() {
 describe("AuthScreen", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("logs in with the trimmed username and the password", async () => {
@@ -108,5 +112,21 @@ describe("AuthScreen", () => {
     await user.click(screen.getByRole("button", { name: "I already have a profile" }));
 
     expect(screen.getByRole("button", { name: "Log in" })).toBeInTheDocument();
+  });
+
+  it("says the server may be waking up when logging in takes long", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    login.mockReturnValue(new Promise(() => {}));
+    const { user } = renderAuth();
+
+    await user.type(screen.getByPlaceholderText("Username"), "anna");
+    await user.type(screen.getByPlaceholderText("Password"), "geheim123");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+
+    expect(screen.queryByRole("status")).toBeNull();
+
+    act(() => vi.advanceTimersByTime(4500));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("waking up");
   });
 });

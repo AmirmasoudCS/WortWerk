@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { getDaily, updateDaily } from "../api";
 import type { Daily } from "../api";
+import DailyProgress from "./DailyProgress";
 import QuestList from "./QuestList";
 
 function browserZone(): string {
@@ -42,23 +43,15 @@ export default function DailyCard() {
     return failed ? <p role="alert">Could not load your daily goal.</p> : null;
   }
 
-  const done = daily.answered_today >= daily.daily_goal;
-
   return (
     <section className="rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
       <h2 className="text-sm font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
         Today
       </h2>
-      <p className="mt-3 text-2xl font-bold">
-        {daily.answered_today} / {daily.daily_goal} answers
-      </p>
-      <progress
-        className="h-2 w-full"
-        aria-label="Daily goal"
-        value={Math.min(daily.answered_today, daily.daily_goal)}
-        max={daily.daily_goal}
-      />
-      {done && <p className="text-accent-text">Daily goal reached. Well done!</p>}
+      <div className="mt-3">
+        <DailyProgress answered={daily.answered_today} goal={daily.daily_goal} />
+      </div>
+
       <p className="mt-2">
         Streak: {daily.streak} {daily.streak === 1 ? "day" : "days"} · Best: {daily.best_streak}
       </p>
@@ -67,7 +60,8 @@ export default function DailyCard() {
       </p>
       <h3 className="mt-3 font-semibold">Daily quests</h3>
       <QuestList label="Daily quests" quests={daily.quests} />
-      <div role="group" aria-label="Daily goal size" className="mt-3 flex gap-2">
+      <p className="mt-4 text-sm font-semibold">Daily goal</p>
+      <div role="group" aria-label="Daily goal size" className="mt-2 flex gap-2">
         {daily.goals.map((goal) => (
           <button
             key={goal}

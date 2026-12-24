@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import CollectionView from "../components/CollectionView";
+import SegmentedControl from "../components/SegmentedControl";
 import AchievementsScreen from "./AchievementsScreen";
 
 type View = "achievements" | "collection";
@@ -21,23 +22,7 @@ export default function AwardsScreen({ onUnauthorized }: Props) {
   return (
     <>
       <div className="mx-auto w-full max-w-md px-5 pt-4 md:max-w-2xl md:px-8 md:pt-8">
-        <div role="group" aria-label="View" className="grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1 dark:bg-stone-800">
-          {VIEWS.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              onClick={() => setView(option.id)}
-              aria-pressed={view === option.id}
-              className={`rounded-lg py-2 text-sm font-semibold ${
-                view === option.id
-                  ? "bg-white shadow-sm dark:bg-stone-700"
-                  : "text-stone-500 dark:text-stone-400"
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl label="View" options={VIEWS} value={view} onChange={setView} />
       </div>
 
       {view === "achievements" ? (

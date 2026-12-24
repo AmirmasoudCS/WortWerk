@@ -176,14 +176,16 @@ describe("App", () => {
     expect(await screen.findByRole("region", { name: "Your profile" })).toBeInTheDocument();
   });
 
-  it("opens the ending rules from the tab bar", async () => {
+  it("opens the ending rules from the Words tab", async () => {
     loggedIn();
     vi.mocked(api.getArticleRules).mockResolvedValue([makeRule({ title: "-heit" })]);
     const user = userEvent.setup();
     render(<App />);
 
+    vi.mocked(api.getWordList).mockResolvedValue([]);
     await screen.findByRole("heading", { name: "Ready?" });
-    await user.click(screen.getByRole("button", { name: "Rules" }));
+    await user.click(screen.getByRole("button", { name: "Words" }));
+    await user.click(await screen.findByRole("button", { name: "Ending rules" }));
 
     expect(await screen.findByRole("heading", { name: "Ending rules" })).toBeInTheDocument();
     expect(await screen.findByRole("article", { name: "-heit" })).toBeInTheDocument();

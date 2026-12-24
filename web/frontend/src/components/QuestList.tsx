@@ -13,7 +13,7 @@ export default function QuestList({ label, quests }: Props) {
       {quests.map((quest) => (
         <li
           key={quest.id}
-          className={`flex items-center gap-3 text-sm ${quest.done ? "opacity-50" : ""}`}
+          className={`flex items-center gap-3 text-sm ${quest.done ? "opacity-70" : ""}`}
         >
           <span
             role="checkbox"

@@ -60,8 +60,12 @@ async def set_cosmetics(
 async def get_daily(
     user=Depends(get_current_user),
     daily: DailyRepository = Depends(get_daily_repository),
+    gamification: GamificationRepository = Depends(get_gamification_repository),
 ) -> dict:
     """Return today's progress towards the goal and the streaks."""
+
+    # The review quests read the saved awards, so bring them up to date first.
+    gamification.sync(user["id"])
 
     return daily.get_daily(user["id"])
 

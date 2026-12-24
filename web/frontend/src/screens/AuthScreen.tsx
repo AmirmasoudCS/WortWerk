@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 
 import { login, register } from "../api";
 import type { User } from "../api";
+import { useSlow } from "../useSlow";
 import PrivacyPolicy from "../components/PrivacyPolicy";
 import RecoveryCodePanel from "../components/RecoveryCodePanel";
 import ResetPasswordForm from "../components/ResetPasswordForm";
@@ -24,6 +25,7 @@ export default function AuthScreen({ onAuthenticated }: Props) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const slow = useSlow(busy);
 
   const isRegister = mode === "register";
 
@@ -137,6 +139,12 @@ export default function AuthScreen({ onAuthenticated }: Props) {
               >
                 {busy ? "Please wait…" : isRegister ? "Create profile" : "Log in"}
               </button>
+
+              {slow && (
+                <p role="status" className="text-center text-sm text-stone-500 dark:text-stone-400">
+                  The server may be waking up. This can take up to a minute.
+                </p>
+              )}
             </form>
 
             <button

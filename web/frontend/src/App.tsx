@@ -11,10 +11,10 @@ import AwardsScreen from "./screens/AwardsScreen";
 import ProfileScreen from "./screens/ProfileScreen";
 import QuestsScreen from "./screens/QuestsScreen";
 import QuizScreen from "./screens/QuizScreen";
-import RulesScreen from "./screens/RulesScreen";
-import WordsScreen from "./screens/WordsScreen";
+import WordsHubScreen from "./screens/WordsHubScreen";
 import { loadSettings, saveSettings } from "./settings";
 import type { RoundSettings } from "./settings";
+import { useSlow } from "./useSlow";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -23,6 +23,7 @@ export default function App() {
   const [practiceMode, setPracticeMode] = useState<PracticeMode>("regular");
   const [settings, setSettings] = useState<RoundSettings>(loadSettings);
   const [preferences, setPreferences] = useState<Preferences>(loadPreferences);
+  const slow = useSlow(checking);
 
   // Apply the theme, and follow the device setting while "System" is chosen.
   useEffect(() => {
@@ -96,8 +97,13 @@ export default function App() {
 
   if (checking) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-page text-stone-500 dark:text-stone-400">
-        Loading…
+      <div className="flex min-h-dvh flex-col items-center justify-center bg-page px-6 text-stone-500 dark:text-stone-400">
+        <p>Loading…</p>
+        {slow && (
+          <p role="status" className="mt-2 max-w-xs text-center text-sm">
+            The server is waking up. This can take up to a minute.
+          </p>
+        )}
       </div>
     );
   }
@@ -122,11 +128,9 @@ export default function App() {
           />
         </div>
 
-        {tab === "words" && <WordsScreen onUnauthorized={handleLogout} />}
+        {tab === "words" && <WordsHubScreen onUnauthorized={handleLogout} />}
 
         {tab === "quests" && <QuestsScreen onUnauthorized={handleLogout} />}
-
-        {tab === "rules" && <RulesScreen onUnauthorized={handleLogout} />}
 
         {tab === "awards" && <AwardsScreen onUnauthorized={handleLogout} />}
 

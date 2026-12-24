@@ -1,3 +1,5 @@
+import json
+
 from src.database.database import Database
 from src.gamification.achievements import (
     ACHIEVEMENTS,
@@ -15,6 +17,7 @@ from src.gamification.cosmetics import (
     unlocked_cosmetics,
 )
 from src.gamification.daily import DailyRepository
+from src.gamification.engine import STATE_VERSION, PointsEngine
 from src.gamification.levels import level_for_points, level_progress
 from src.gamification.points import replay_points
 from src.gamification.rules import POINT_RULES
@@ -40,13 +43,12 @@ class GamificationRepository:
     def get_summary(self, user_id: int) -> dict:
         """Return the user's points, level, progress and point sources."""
 
-        attempts, rounds, _ = self._load(user_id)
-        replay = replay_points(attempts, rounds)
+        engine = self.sync(user_id)["engine"]
 
         return {
-            "points": replay["total"],
-            **level_progress(replay["total"]),
-            "breakdown": replay["breakdown"],
+            "points": engine.total,
+            **level_progress(engine.total),
+            "breakdown": dict(engine.state["breakdown"]),
             "rules": POINT_RULES,
         }
 
@@ -75,17 +77,23 @@ class GamificationRepository:
         only those that this answer made reachable are reported.
         """
 
-        DailyRepository(self.db).claim_quests(user_id)
-        attempts, rounds, words = self._load(user_id)
-        replay, results = self._evaluate(attempts, rounds, words)
-        _, before = self._evaluate(attempts[:-1], rounds, words)
+        synced = self.sync(user_id)
+        engine = synced["engine"]
+        claimed = DailyRepository(self.db).claim_quests(user_id)
 
-        latest = replay["answers"][-1] if replay["answers"] else None
-        award = self._award(replay["total"], latest)
+        if claimed:
+            self._add_quest_points(user_id, engine, claimed)
+
+        words = self._words()
+        results = evaluate(engine.snapshot(words))
+        earlier = synced["before_answer"] or engine
+        before = evaluate(earlier.snapshot(words))
+
+        award = self._award(engine.total, engine.state["last_answer"])
         award["achievements"] = self._announce(user_id, results, before)
         award["cosmetics"] = self._new_cosmetics(
             user_id,
-            replay["total"],
+            engine.total,
             award["points_earned"],
             award["achievements"],
         )
@@ -95,21 +103,149 @@ class GamificationRepository:
     def award_round(self, user_id: int) -> dict:
         """Return what the latest finished round earned, with new achievements."""
 
-        attempts, rounds, words = self._load(user_id)
-        replay, results = self._evaluate(attempts, rounds, words)
-        _, before = self._evaluate(attempts, rounds[:-1], words)
+        synced = self.sync(user_id)
+        engine = synced["engine"]
+        words = self._words()
+        results = evaluate(engine.snapshot(words))
+        earlier = synced["before_round"] or engine
+        before = evaluate(earlier.snapshot(words))
 
-        latest = replay["rounds"][-1] if replay["rounds"] else None
-        award = self._award(replay["total"], latest)
+        award = self._award(engine.total, engine.state["last_round"])
         award["achievements"] = self._announce(user_id, results, before)
         award["cosmetics"] = self._new_cosmetics(
             user_id,
-            replay["total"],
+            engine.total,
             award["points_earned"],
             award["achievements"],
         )
 
         return award
+
+    def sync(self, user_id: int) -> dict:
+        """Bring the user's saved points state up to date and return it.
+
+        Only the answers and rounds after the saved state are applied. A
+        user without a saved state, or with one from an older version of
+        the rules, is rebuilt from the whole history once.
+        """
+
+        row = self.db.fetch_one(
+            "SELECT version, state FROM user_points_state WHERE user_id = ?",
+            (user_id,),
+        )
+        rebuilding = row is None or row["version"] != STATE_VERSION
+        engine = PointsEngine() if rebuilding else PointsEngine(json.loads(row["state"]))
+
+        attempts, rounds = self._load_after(
+            user_id,
+            engine.state["last_attempt_id"],
+            engine.state["last_round_id"],
+        )
+        before_answer = before_round = None
+        ledger = []
+
+        for index, attempt in enumerate(attempts):
+            if index == len(attempts) - 1:
+                before_answer = engine.copy()
+
+            entry = engine.apply_attempt(attempt)
+            ledger.append((attempt["id"], user_id, json.dumps(entry["parts"])))
+
+        for index, round_row in enumerate(rounds):
+            if index == len(rounds) - 1:
+                before_round = engine.copy()
+
+            engine.apply_round(round_row)
+
+        if rebuilding or attempts or rounds:
+            if rebuilding:
+                self.db.execute("DELETE FROM answer_awards WHERE user_id = ?", (user_id,))
+
+            self.db.execute_many(
+                """
+                INSERT INTO answer_awards (attempt_id, user_id, parts)
+                VALUES (?, ?, ?)
+                ON CONFLICT (attempt_id) DO UPDATE SET parts = excluded.parts
+                """,
+                ledger,
+            )
+            self._save_state(user_id, engine)
+
+        return {"engine": engine, "before_answer": before_answer, "before_round": before_round}
+
+    def _save_state(self, user_id: int, engine: PointsEngine) -> None:
+        """Store the engine's state."""
+
+        self.db.execute(
+            """
+            INSERT INTO user_points_state (user_id, version, state)
+            VALUES (?, ?, ?)
+            ON CONFLICT (user_id) DO UPDATE SET
+                version = excluded.version,
+                state = excluded.state,
+                updated_at = to_char(timezone('utc', clock_timestamp()), 'YYYY-MM-DD HH24:MI:SS')
+            """,
+            (user_id, STATE_VERSION, json.dumps(engine.state)),
+        )
+
+    def _add_quest_points(self, user_id: int, engine: PointsEngine, points: int) -> None:
+        """Add the points of a quest that was just completed."""
+
+        engine.add_quest_points(points)
+        attempt_id = engine.state["last_attempt_id"]
+        row = self.db.fetch_one(
+            "SELECT parts FROM answer_awards WHERE attempt_id = ?",
+            (attempt_id,),
+        )
+        parts = json.loads(row["parts"]) if row else {}
+        parts["quests"] = parts.get("quests", 0) + points
+
+        self.db.execute(
+            """
+            INSERT INTO answer_awards (attempt_id, user_id, parts)
+            VALUES (?, ?, ?)
+            ON CONFLICT (attempt_id) DO UPDATE SET parts = excluded.parts
+            """,
+            (attempt_id, user_id, json.dumps(parts)),
+        )
+        self._save_state(user_id, engine)
+
+    def _words(self):
+        """Return the vocabulary rows the achievements need."""
+
+        return self.db.fetch_all("SELECT id, article, level FROM vocabulary")
+
+    def _load_after(self, user_id: int, attempt_id: int, round_id: int):
+        """Read the answers and rounds after the given ids (oldest first)."""
+
+        attempts = self.db.fetch_all(
+            """
+            SELECT id, word_id, is_correct, created_at, (
+                SELECT SUM(points) FROM user_quest_rewards AS reward
+                WHERE reward.user_id = article_attempts.user_id
+                    AND reward.attempt_id = article_attempts.id
+            ) AS quest_points
+            FROM article_attempts
+            WHERE user_id = ? AND id > ?
+            ORDER BY id ASC
+            """,
+            (user_id, attempt_id),
+        )
+        rounds = self.db.fetch_all(
+            """
+            SELECT id, total, correct
+            FROM practice_rounds
+            WHERE user_id = ? AND id > ?
+            ORDER BY id ASC
+            """,
+            (user_id, round_id),
+        )
+        days = DailyRepository(self.db).local_days(user_id, attempts)
+        attempts = [
+            {**dict(attempt), "day": day} for attempt, day in zip(attempts, days)
+        ]
+
+        return attempts, rounds
 
     def get_cosmetics(self, user_id: int) -> dict:
         """Return the whole collection, what is chosen and what is shown."""
@@ -171,8 +307,8 @@ class GamificationRepository:
         unlock is never lost and never revoked.
         """
 
-        attempts, rounds, words = self._load(user_id)
-        _, results = self._evaluate(attempts, rounds, words)
+        engine = self.sync(user_id)["engine"]
+        results = evaluate(engine.snapshot(self._words()))
 
         self._store(user_id, results)
         unlocked_at = self._unlock_times(user_id)
