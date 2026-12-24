@@ -142,15 +142,12 @@ export default function AuthScreen({ onAuthenticated }: Props) {
               >
                 {busy ? "Please wait…" : isRegister ? "Create profile" : "Log in"}
               </button>
-<<<<<<< HEAD
 
               {slow && (
                 <p role="status" className="text-center text-sm text-stone-500 dark:text-stone-400">
                   The server may be waking up. This can take up to a minute.
                 </p>
               )}
-=======
->>>>>>> origin/main
             </form>
 
             <button
