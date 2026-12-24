@@ -27,5 +27,7 @@ describe("QuestsScreen", () => {
     expect(await screen.findByRole("checkbox", { name: "Answer 15 words" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Practise on 4 days" })).not.toBeChecked();
     expect(screen.getByText("2h 0m left")).toBeInTheDocument();
+    expect(screen.getByText("15 / 10 answers")).toBeInTheDocument();
+    expect(screen.getByText(/Streak: 1 day · Best: 1/)).toBeInTheDocument();
   });
 });
