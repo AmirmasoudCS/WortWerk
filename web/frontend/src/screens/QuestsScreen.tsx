@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError, getDaily, updateDaily } from "../api";
 import type { Daily } from "../api";
 import Countdown from "../components/Countdown";
+import DailyProgress from "../components/DailyProgress";
 import QuestList from "../components/QuestList";
 
 type Props = {
@@ -59,6 +60,14 @@ export default function QuestsScreen({ onUnauthorized }: Props) {
         </p>
       )}
       {!daily && !error && <p className="mt-6 text-center">Loading quests…</p>}
+      {daily && (
+        <section className="mt-4 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
+          <DailyProgress answered={daily.answered_today} goal={daily.daily_goal} />
+          <p className="mt-3 text-sm text-stone-500 dark:text-stone-400">
+            Streak: {daily.streak} {daily.streak === 1 ? "day" : "days"} · Best: {daily.best_streak}
+          </p>
+        </section>
+      )}
       {sections.map((section) => (
         <section
           key={section.title}
