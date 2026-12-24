@@ -3,10 +3,7 @@ import type { FormEvent } from "react";
 
 import { login, register } from "../api";
 import type { User } from "../api";
-<<<<<<< HEAD
 import { useSlow } from "../useSlow";
-=======
->>>>>>> origin/main
 import PrivacyPolicy from "../components/PrivacyPolicy";
 import RecoveryCodePanel from "../components/RecoveryCodePanel";
 import ResetPasswordForm from "../components/ResetPasswordForm";
