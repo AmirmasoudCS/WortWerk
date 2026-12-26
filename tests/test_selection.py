@@ -2,7 +2,11 @@ import random
 
 import pytest
 
+from datetime import timedelta
+
+from src.progress.fsrs_schedule import card_due, review
 from src.progress.selection import get_review_overview, select_questions
+from src.progress.srs import TIMESTAMP_FORMAT, utc_now
 from src.vocabulary.repository import InvalidLevelError
 from tests.helpers import add_attempt, timestamp_ago
 
@@ -72,6 +76,38 @@ def test_new_words_keep_coming_during_a_review_backlog(vocabulary, progress, db,
 
     assert len(chosen & new_words) == 1
     assert len(chosen - new_words) == 3
+
+
+def add_on_time_reviews(db, user_id: int, word_id: int, reviews: int, overdue_days: int) -> None:
+    """Answer a word correctly at each due date, so that it is now overdue by the given days."""
+
+    card, moment, times = None, utc_now() - timedelta(days=400), []
+
+    for _ in range(reviews):
+        times.append(moment)
+        card = review(card, word_id, moment, True)
+        moment = card_due(card)
+
+    shift = utc_now() - timedelta(days=overdue_days) - times[-1] - (card_due(card) - times[-1])
+
+    for moment in times:
+        add_attempt(db, user_id, word_id, True, (moment + shift).strftime(TIMESTAMP_FORMAT))
+
+
+def test_the_word_most_likely_forgotten_comes_first(vocabulary, progress, db, words, user_id):
+    """A fragile word wins over a stable one that is merely more overdue."""
+
+    stable, fragile = words["Hund"], words["Katze"]
+    add_on_time_reviews(db, user_id, stable, reviews=5, overdue_days=3)
+    add_attempt(db, user_id, fragile, True, timestamp_ago(days=3))
+
+    schedule = progress.get_schedule(user_id)
+
+    assert schedule[stable]["due_at"] < schedule[fragile]["due_at"]
+
+    questions = select_questions(vocabulary, progress, user_id, 1)
+
+    assert ids_of(questions) == {fragile}
 
 
 def test_upcoming_words_fill_a_round_when_nothing_is_due(vocabulary, progress, db, words, user_id):
