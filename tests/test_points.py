@@ -6,6 +6,7 @@ from src.gamification.rules import (
     MASTERY_BONUS,
     POINT_RULES,
     POINT_SOURCES,
+    REVIEW_BASE,
     REVIEW_MAX,
 )
 
@@ -72,7 +73,8 @@ def test_correct_review_of_a_due_word_pays_more_for_higher_stages():
     assert third == {"reviews": 6, "mastery": MASTERY_BONUS}
 
 
-def test_review_points_stop_at_the_maximum():
+def test_review_points_stop_at_the_maximum(monkeypatch):
+    monkeypatch.setattr("src.gamification.engine.FSRS_START", datetime(2100, 1, 1))
     days = [0, 1, 4, 11, 25, 55, 115, 175]
     rows = attempts(*[(1, True, at(days=day)) for day in days])
 
@@ -283,3 +285,35 @@ def test_no_comebacks_without_mastery_or_wrong_answers():
     assert replay_points(rows, [])["comebacks"] == 0
     assert replay_points([], [])["comebacks"] == 0
     assert replay_points([], [])["mastered_words"] == []
+
+
+# ---------- the switch from the box schedule to FSRS ----------
+
+
+def test_review_points_follow_the_stage_after_the_start(monkeypatch):
+    """From the start date on, a correct review of a due word earns 4 plus its stage."""
+
+    monkeypatch.setattr("src.gamification.engine.FSRS_START", datetime(2000, 1, 1))
+    first = replay_points(attempts((1, True, at())), [])
+    due = first["answers"][0]
+
+    rows = attempts((1, True, at()), (1, True, at(days=4)))
+    reviews = [part.get("reviews") for part in parts_of(rows)]
+
+    assert due["parts"] == {"first_answers": 10}
+    assert reviews == [None, REVIEW_BASE + 1]
+
+
+def test_points_for_answers_before_the_start_never_change(monkeypatch):
+    """Moving the start date does not change what old answers earned."""
+
+    days = [0, 1, 4, 11, 25, 40]
+    rows = attempts(*[(1, number != 3, at(days=day)) for number, day in enumerate(days)])
+
+    monkeypatch.setattr("src.gamification.engine.FSRS_START", datetime(2100, 1, 1))
+    original = replay_points(rows, [])["answers"]
+
+    monkeypatch.setattr("src.gamification.engine.FSRS_START", datetime(2026, 12, 20, 12))
+    switched = replay_points(rows, [])["answers"]
+
+    assert original[:4] == switched[:4]
