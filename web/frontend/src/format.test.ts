@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatClock, formatSeconds } from "./format";
+import { formatClock, formatSeconds, formatStability } from "./format";
 
 describe("formatSeconds", () => {
   it("shows a dash when there is no time", () => {
@@ -34,5 +34,13 @@ describe("formatClock", () => {
   it("keeps counting minutes past ten and past an hour", () => {
     expect(formatClock(600000)).toBe("10:00");
     expect(formatClock(3725000)).toBe("62:05");
+  });
+});
+
+describe("formatStability", () => {
+  it("describes short and long memories", () => {
+    expect(formatStability(0.3)).toBe("under 1 day");
+    expect(formatStability(1)).toBe("1 day");
+    expect(formatStability(12.34)).toBe("12.3 days");
   });
 });
