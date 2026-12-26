@@ -40,7 +40,7 @@ The app runs on free hosting, so after a quiet period the first page can take up
 **Practice**
 
 - Timed rounds of 5, 10, 20 or 30 words, with keyboard shortcuts on larger screens.
-- Spaced repetition: words you know return less often, words you miss return right away.
+- Spaced repetition with FSRS, a model of memory: each word comes back when you are about to forget it, and words you miss return right away.
 - Weak-word practice, and short hints about word endings after a wrong answer.
 
 **Progress**
