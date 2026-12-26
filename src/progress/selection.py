@@ -1,6 +1,7 @@
 import random
 
 from src.progress.repository import ProgressRepository
+from src.progress.fsrs_schedule import retrievability
 from src.progress.srs import utc_now
 from src.vocabulary.repository import VocabularyRepository
 
@@ -39,10 +40,15 @@ def _split_words(
 
         if state is None:
             new.append(word)
-        elif state["due_at"] <= now:
-            due.append((state["due_at"], word))
+            continue
+
+        # The word the user is most likely to have forgotten comes first.
+        key = (retrievability(state["card"], now), state["due_at"])
+
+        if state["due_at"] <= now:
+            due.append((key, word))
         else:
-            upcoming.append((state["due_at"], word))
+            upcoming.append((key, word))
 
     due.sort(key=lambda item: item[0])
     upcoming.sort(key=lambda item: item[0])
@@ -61,9 +67,10 @@ def select_questions(
     """Pick the next article questions for a user.
 
     Regular rounds follow the spaced-repetition schedule: words that
-    are due come first (most overdue first), mixed with a few new
-    words. If too few words are due, new words and then the words due
-    soonest fill the round. Weak rounds only use words the user has
+    are due come first (the lowest predicted chance of remembering
+    first), mixed with a few new words. If too few words are due, new
+    words and then the words most likely to be forgotten next fill
+    the round. Weak rounds only use words the user has
     answered wrongly and not yet recovered.
     """
 

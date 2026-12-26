@@ -104,6 +104,17 @@ describe("WordHistoryDialog", () => {
     expect(screen.getByText("due now").parentElement?.children).toHaveLength(2);
   });
 
+  it("shows the memory numbers of the review model", async () => {
+    getWordHistory.mockResolvedValue(makeWordHistory());
+    renderDialog();
+
+    await screen.findByRole("list", { name: "Answers" });
+
+    expect(screen.getByText("Memory strength").nextElementSibling).toHaveTextContent("12.3 days");
+    expect(screen.getByText("Chance you remember it").nextElementSibling).toHaveTextContent("87%");
+    expect(screen.getByText("Difficulty").nextElementSibling).toHaveTextContent("5.2 of 10");
+  });
+
   it("says when only the latest answers are listed", async () => {
     getWordHistory.mockResolvedValue(makeWordHistory({ attempts: 60, correct: 40 }));
     renderDialog();
@@ -123,6 +134,9 @@ describe("WordHistoryDialog", () => {
         box: null,
         due_in_days: null,
         due_at: null,
+        stability_days: null,
+        difficulty: null,
+        recall_now: null,
         answers: [],
       }),
     );

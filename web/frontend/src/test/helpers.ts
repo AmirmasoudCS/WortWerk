@@ -176,6 +176,9 @@ export function makeWordHistory(overrides: Partial<WordHistory> = {}): WordHisto
     max_box: 6,
     due_in_days: 7,
     due_at: "2026-12-17T12:00:00Z",
+    stability_days: 12.3,
+    difficulty: 5.2,
+    recall_now: 0.87,
     answers: [
       {
         chosen_article: "der",

@@ -13,3 +13,14 @@ export function formatClock(ms: number): string {
 
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
+
+/** Describe how many days a word's memory lasts, like "12.3 days". */
+export function formatStability(days: number): string {
+  if (days < 1) {
+    return "under 1 day";
+  }
+
+  const rounded = Math.round(days * 10) / 10;
+
+  return rounded === 1 ? "1 day" : `${rounded} days`;
+}

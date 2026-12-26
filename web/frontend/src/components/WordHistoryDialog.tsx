@@ -3,7 +3,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent
 
 import { ApiError, getWordHistory } from "../api";
 import type { WordHistory, WordListItem } from "../api";
-import { formatSeconds } from "../format";
+import { formatSeconds, formatStability } from "../format";
 import { ARTICLE_STYLES } from "../theme";
 import { describeHistoryLimit, formatDateTime } from "../wordHistory";
 import { STATUS_DOTS, STATUS_LABELS, formatDue } from "../words";
@@ -203,6 +203,27 @@ export default function WordHistoryDialog({ word, onClose, onUnauthorized }: Pro
                   label="Review stage"
                   value={`${history.box} of ${history.max_box}`}
                   detail="Higher stages mean longer breaks."
+                />
+              )}
+              {history.stability_days !== null && (
+                <Fact
+                  label="Memory strength"
+                  value={formatStability(history.stability_days)}
+                  detail="Time until the chance of remembering drops to 90%."
+                />
+              )}
+              {history.recall_now !== null && (
+                <Fact
+                  label="Chance you remember it"
+                  value={`${Math.round(history.recall_now * 100)}%`}
+                  detail="Predicted for right now."
+                />
+              )}
+              {history.difficulty !== null && (
+                <Fact
+                  label="Difficulty"
+                  value={`${history.difficulty} of 10`}
+                  detail="Higher means harder for you."
                 />
               )}
             </dl>
