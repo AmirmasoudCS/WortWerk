@@ -411,6 +411,9 @@ export type WordHistory = {
   max_box: number;
   due_in_days: number | null;
   due_at: string | null;
+  stability_days: number | null;
+  difficulty: number | null;
+  recall_now: number | null;
   answers: WordAnswer[];
 };
 
