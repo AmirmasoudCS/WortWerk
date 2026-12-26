@@ -424,7 +424,7 @@ def test_word_list_shows_the_progress_of_the_user(client, api_words):
     assert word_list["Hund"]["due_in_days"] == 0
     assert word_list["Katze"]["status"] == "learning"
     assert word_list["Katze"]["correct"] == 1
-    assert word_list["Katze"]["due_in_days"] == 1
+    assert word_list["Katze"]["due_in_days"] == 2
     assert word_list["Haus"]["status"] == "new"
 
 
@@ -465,7 +465,7 @@ def test_word_history_lists_the_answers_newest_first(client, api_words):
     assert history["attempts"] == 2
     assert history["correct"] == 1
     assert history["avg_response_ms"] == 3000
-    assert history["box"] == 1
+    assert history["box"] == 0
     assert history["max_box"] == 6
     assert history["due_in_days"] == 1
     assert history["due_at"].endswith("Z")
@@ -607,7 +607,7 @@ def test_forecast_follows_the_answers_of_the_user(client, api_words):
     forecast = get_forecast(client, headers)
 
     assert forecast["due_now"] == 1
-    assert forecast["days"][0] == 1
+    assert forecast["days"][1] == 1
     assert sum(forecast["days"]) == 1
     assert forecast["later"] == 0
     assert forecast["new_words"] == len(api_words) - 2

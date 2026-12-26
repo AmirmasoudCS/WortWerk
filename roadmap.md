@@ -6,7 +6,9 @@ Planned and finished features of the WortWerk web app (PWA). The command-line to
 
 * [x] Practise the article of a word (der, die, das)
 * [x] Timed rounds of 5, 10, 20 or 30 words with a Start button and live clock
-* [x] Spaced repetition with review boxes
+* [x] Spaced repetition with FSRS (a memory model that schedules each word for 90% recall)
+
+* [ ] Personal FSRS parameters trained on the answers of each user
 * [x] Weak-word practice
 * [x] Article hints after a wrong answer
 * [x] Page with the ending rules and example words
@@ -82,6 +84,7 @@ Planned and finished features of the WortWerk web app (PWA). The command-line to
 
 * [ ] Add A2 and B1 vocabulary
 * [ ] Import vocabulary from a CSV file
+* [ ] Classes or organizations for schools, with invite codes and seats
 * [ ] Go beyond articles (plurals, translations) in the web app
 
 ---
