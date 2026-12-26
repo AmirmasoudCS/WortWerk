@@ -182,8 +182,8 @@ def test_repository_history_has_the_review_schedule(db, progress, words, user_id
 
     result = progress.get_word_history(user_id, words["Katze"])
 
-    assert result["box"] == 2
-    assert result["due_in_days"] == 1
+    assert result["box"] == 3
+    assert result["due_in_days"] == 12
     assert result["due_at"].endswith("Z")
 
 
