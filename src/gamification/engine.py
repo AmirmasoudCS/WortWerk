@@ -18,6 +18,7 @@ from src.gamification.rules import (
     REVIEW_MAX,
     ROUND_FINISHED,
 )
+from src.progress.fsrs_schedule import card_stage, is_card_due, review
 from src.progress.srs import TIMESTAMP_FORMAT, apply_answer, is_due
 
 MASTERY_STREAK = 3
@@ -25,7 +26,12 @@ ACCURACY_WINDOW = 50
 
 # Raise this when the point rules or the saved numbers change: every
 # saved state with another version is rebuilt from the answer history.
-STATE_VERSION = 1
+STATE_VERSION = 2
+
+# Answers given from this moment on follow the FSRS schedule for their
+# review points; earlier answers keep the original box schedule, so points
+# already earned never change. Set it to the day FSRS goes live.
+FSRS_START = datetime(2026, 12, 26)
 
 
 class PointsEngine:
@@ -79,28 +85,37 @@ class PointsEngine:
         key = str(attempt["word_id"])
         correct = bool(attempt["is_correct"])
         answered_at = datetime.strptime(attempt["created_at"], TIMESTAMP_FORMAT)
+        use_fsrs = answered_at >= FSRS_START
         word = self.state["words"].get(key)
-        schedule = (
-            None
-            if word is None
-            else {"box": word["box"], "due_at": datetime.strptime(word["due_at"], TIMESTAMP_FORMAT)}
-        )
+        first_answer = word is None
         parts: dict[str, int] = {}
 
-        if word is None:
+        if first_answer:
             parts["first_answers"] = FIRST_ANSWER_CORRECT if correct else FIRST_ANSWER_WRONG
-            word = {"recent": [], "last_extra": None, "had_wrong": False, "mastered": False}
-        elif correct and is_due(schedule, answered_at):
-            parts["reviews"] = min(REVIEW_BASE + word["box"], REVIEW_MAX)
-        elif correct:
-            previous = word["last_extra"]
+            word = {"recent": [], "last_extra": None, "had_wrong": False, "mastered": False, "card": None}
+        elif use_fsrs:
+            is_review = correct and is_card_due(word["card"], answered_at)
+            stage = card_stage(word["card"])
+        else:
+            schedule = {
+                "box": word["box"],
+                "due_at": datetime.strptime(word["due_at"], TIMESTAMP_FORMAT),
+            }
+            is_review = correct and is_due(schedule, answered_at)
+            stage = word["box"]
 
-            if previous is None or (
-                answered_at - datetime.strptime(previous, TIMESTAMP_FORMAT)
-                >= EXTRA_PRACTICE_COOLDOWN
-            ):
-                parts["extra_practice"] = EXTRA_PRACTICE
-                word["last_extra"] = attempt["created_at"]
+        if not first_answer:
+            if is_review:
+                parts["reviews"] = min(REVIEW_BASE + stage, REVIEW_MAX)
+            elif correct:
+                previous = word["last_extra"]
+
+                if previous is None or (
+                    answered_at - datetime.strptime(previous, TIMESTAMP_FORMAT)
+                    >= EXTRA_PRACTICE_COOLDOWN
+                ):
+                    parts["extra_practice"] = EXTRA_PRACTICE
+                    word["last_extra"] = attempt["created_at"]
 
         if not correct:
             word["had_wrong"] = True
@@ -123,9 +138,20 @@ class PointsEngine:
         if "quest_points" in attempt.keys() and attempt["quest_points"]:
             parts["quests"] = attempt["quest_points"]
 
-        schedule = apply_answer(schedule, answered_at, correct)
-        word["box"] = schedule["box"]
-        word["due_at"] = schedule["due_at"].strftime(TIMESTAMP_FORMAT)
+        word["card"] = review(word["card"], attempt["word_id"], answered_at, correct)
+
+        if not use_fsrs:
+            schedule = apply_answer(
+                None if "box" not in word else {
+                    "box": word["box"],
+                    "due_at": datetime.strptime(word["due_at"], TIMESTAMP_FORMAT),
+                },
+                answered_at,
+                correct,
+            )
+            word["box"] = schedule["box"]
+            word["due_at"] = schedule["due_at"].strftime(TIMESTAMP_FORMAT)
+
         self.state["words"][key] = word
 
         self._count_answer(attempt, correct)
