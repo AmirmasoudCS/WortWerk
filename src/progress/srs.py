@@ -1,7 +1,11 @@
 from datetime import datetime, timedelta, timezone
 
-# Days until the next review after a correct answer, per box.
-# Box 0 means "due right away" (new or just answered wrongly).
+from src.progress.fsrs_schedule import card_due, card_stage, review
+
+# The original review ladder: days until the next review after a correct
+# answer, per box. Only answers given before FSRS_START (see the points
+# engine) still use it, so their points never change. Its box count also
+# sets the number of stages shown in the word history.
 INTERVAL_DAYS = [0, 1, 3, 7, 14, 30, 60]
 
 TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
@@ -58,24 +62,26 @@ def apply_answer(
 def build_schedule(attempts) -> dict[int, dict]:
     """Work out each word's review schedule from the answer history.
 
-    The attempts must be ordered oldest first. A correct answer moves a
-    word up one box, but only when the word was actually due, so extra
-    practice does not push reviews further away. A wrong answer sends
-    the word back to box 0, which makes it due immediately.
+    The attempts must be ordered oldest first. Each word gets an FSRS
+    card, which predicts when its memory will have faded to 90%. The
+    result keeps the shape the rest of the app expects: the word's
+    stage (0 to 6) as "box", the time it is due as "due_at", and the
+    card itself.
     """
 
-    schedule: dict[int, dict] = {}
+    cards: dict[int, dict] = {}
 
     for attempt in attempts:
-        answered_at = datetime.strptime(
-            attempt["created_at"],
-            TIMESTAMP_FORMAT,
-        )
+        answered_at = datetime.strptime(attempt["created_at"], TIMESTAMP_FORMAT)
 
-        schedule[attempt["word_id"]] = apply_answer(
-            schedule.get(attempt["word_id"]),
+        cards[attempt["word_id"]] = review(
+            cards.get(attempt["word_id"]),
+            attempt["word_id"],
             answered_at,
             bool(attempt["is_correct"]),
         )
 
-    return schedule
+    return {
+        word_id: {"box": card_stage(card), "due_at": card_due(card), "card": card}
+        for word_id, card in cards.items()
+    }
