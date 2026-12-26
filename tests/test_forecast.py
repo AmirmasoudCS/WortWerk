@@ -114,9 +114,9 @@ def test_repository_forecast_follows_the_answers(db, progress, words, user_id):
     forecast = progress.get_forecast(user_id)
 
     assert forecast["due_now"] == 1
-    assert forecast["days"][0] == 2
-    assert sum(forecast["days"]) == 2
-    assert forecast["later"] == 0
+    assert forecast["days"][1] == 1
+    assert sum(forecast["days"]) == 1
+    assert forecast["later"] == 1
     assert forecast["new_words"] == len(words) - 3
 
 
