@@ -147,7 +147,7 @@ def test_repository_word_list_reports_days_until_due(db, progress, words, user_i
     word_list = {word["german"]: word for word in progress.get_word_list(user_id)}
 
     assert word_list["Hund"]["due_in_days"] == 0
-    assert word_list["Katze"]["due_in_days"] == 1
+    assert word_list["Katze"]["due_in_days"] == 12
     assert word_list["Buch"]["due_in_days"] is None
 
 
