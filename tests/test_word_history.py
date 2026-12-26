@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from src.progress.fsrs_schedule import card_due, review
 from src.progress.repository import MAX_COUNTED_RESPONSE_MS, WordNotFoundError
 from src.progress.word_history import HISTORY_LIMIT, MAX_BOX, build_word_history
 from tests.helpers import add_attempt, timestamp_ago
@@ -208,3 +209,37 @@ def test_repository_history_only_has_the_answers_of_that_user_and_word(
     assert len(result["answers"]) == 1
     assert result["answers"][0]["is_correct"] is True
     assert progress.get_word_history(other_user_id, words["Katze"])["answers"] == []
+
+
+def test_memory_numbers_come_from_the_review_card():
+    """Stability, difficulty and the chance of remembering are reported."""
+
+    card = review(None, 1, NOW - timedelta(days=1), True)
+    state = {"box": 1, "due_at": card_due(card), "card": card}
+    result = history(state=state)
+
+    assert result["stability_days"] == round(card["stability"], 1)
+    assert 1 <= result["difficulty"] <= 10
+    assert 0.9 < result["recall_now"] < 1.0
+
+
+def test_memory_numbers_are_empty_without_a_card():
+    """A word that was never answered has no memory numbers."""
+
+    result = history()
+
+    assert result["stability_days"] is None
+    assert result["difficulty"] is None
+    assert result["recall_now"] is None
+
+
+def test_recall_falls_the_longer_the_word_is_left(db, progress, words, user_id):
+    """A word answered long ago is less likely to be remembered than a fresh one."""
+
+    add_attempt(db, user_id, words["Katze"], True, timestamp_ago(days=1))
+    add_attempt(db, user_id, words["Hund"], True, timestamp_ago(days=30))
+
+    fresh = progress.get_word_history(user_id, words["Katze"])
+    old = progress.get_word_history(user_id, words["Hund"])
+
+    assert old["recall_now"] < fresh["recall_now"]
