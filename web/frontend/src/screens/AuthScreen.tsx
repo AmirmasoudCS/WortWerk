@@ -57,7 +57,7 @@ export default function AuthScreen({ onAuthenticated }: Props) {
 
   return (
     <div className="min-h-dvh bg-page text-stone-900 dark:text-stone-50">
-      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-6 pt-[env(safe-area-inset-top)] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-6 pt-[env(safe-area-inset-top)] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <h1 className="text-center text-4xl font-bold tracking-tight">
           Wort<span className="text-accent-text">W</span>erk
         </h1>
@@ -174,7 +174,7 @@ export default function AuthScreen({ onAuthenticated }: Props) {
             </button>
           </>
         )}
-      </div>
+      </main>
     </div>
   );
 }

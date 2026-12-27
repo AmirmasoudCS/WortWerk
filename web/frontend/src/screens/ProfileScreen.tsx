@@ -172,7 +172,7 @@ export default function ProfileScreen({
   const since = memberSince(user.created_at);
 
   return (
-    <div className="mx-auto w-full max-w-md space-y-5 md:max-w-2xl px-5 pt-5 pb-8">
+    <main className="mx-auto w-full max-w-md space-y-5 md:max-w-2xl px-5 pt-5 pb-8">
       <ProfileHeader
         user={user}
         since={since}
@@ -439,7 +439,7 @@ export default function ProfileScreen({
       >
         Log out
       </button>
-    </div>
+    </main>
   );
 }
 
