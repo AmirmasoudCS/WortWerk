@@ -117,6 +117,7 @@ export default function AppearanceSettings({ preferences, onChange, unlockable =
         <button
           type="button"
           role="switch"
+          aria-label="Vibrate on wrong answers"
           aria-checked={vibrationOn}
           disabled={!canVibrate}
           onClick={() => onChange({ ...preferences, vibrate: !preferences.vibrate })}

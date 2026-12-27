@@ -21,9 +21,9 @@ export default function WordsHubScreen({ onUnauthorized }: Props) {
 
   return (
     <>
-      <div className="mx-auto w-full max-w-md px-5 pt-4 md:max-w-2xl md:px-8 md:pt-8">
+      <nav aria-label="Words view" className="mx-auto w-full max-w-md px-5 pt-4 md:max-w-2xl md:px-8 md:pt-8">
         <SegmentedControl label="View" options={VIEWS} value={view} onChange={setView} />
-      </div>
+      </nav>
 
       {view === "list" ? (
         <WordsScreen onUnauthorized={onUnauthorized} />

@@ -21,9 +21,9 @@ export default function AwardsScreen({ onUnauthorized }: Props) {
 
   return (
     <>
-      <div className="mx-auto w-full max-w-md px-5 pt-4 md:max-w-2xl md:px-8 md:pt-8">
+      <nav aria-label="Awards view" className="mx-auto w-full max-w-md px-5 pt-4 md:max-w-2xl md:px-8 md:pt-8">
         <SegmentedControl label="View" options={VIEWS} value={view} onChange={setView} />
-      </div>
+      </nav>
 
       {view === "achievements" ? (
         <AchievementsScreen onUnauthorized={onUnauthorized} />

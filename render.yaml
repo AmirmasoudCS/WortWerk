@@ -5,6 +5,8 @@ services:
     plan: free
     region: frankfurt
     healthCheckPath: /api/health
+    # Deploy only when the GitHub Actions tests pass.
+    autoDeployTrigger: checksPass
     envVars:
       - key: WORTWERK_SECRET
         generateValue: true

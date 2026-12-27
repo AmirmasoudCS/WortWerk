@@ -395,7 +395,7 @@ export default function QuizScreen({
   }
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-5 pt-4 pb-5 md:max-w-xl md:px-8 md:py-8">
+    <main className="mx-auto flex min-h-full w-full max-w-md flex-col px-5 pt-4 pb-5 md:max-w-xl md:px-8 md:py-8">
       <header className="flex items-center justify-between text-sm text-stone-500 dark:text-stone-400">
         <span>Hallo, {user.display_name}</span>
         {inRound ? (
@@ -413,6 +413,7 @@ export default function QuizScreen({
       <div
         className="mt-4 h-2 overflow-hidden rounded-full bg-stone-200 dark:bg-stone-800"
         role="progressbar"
+        aria-label="Round progress"
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={answered}
@@ -424,13 +425,13 @@ export default function QuizScreen({
       </div>
 
       {phase === "loading" && (
-        <main className="flex flex-1 items-center justify-center text-stone-500 dark:text-stone-400">
+        <div className="flex flex-1 items-center justify-center text-stone-500 dark:text-stone-400">
           Loading words…
-        </main>
+        </div>
       )}
 
       {phase === "empty" && (
-        <main className="flex flex-1 flex-col items-center justify-center text-center text-stone-500 dark:text-stone-400">
+        <div className="flex flex-1 flex-col items-center justify-center text-center text-stone-500 dark:text-stone-400">
           {mode === "weak" ? (
             <>
               <p className="text-lg">No weak words right now. Nice work!</p>
@@ -453,11 +454,11 @@ export default function QuizScreen({
               </p>
             </>
           )}
-        </main>
+        </div>
       )}
 
       {phase === "error" && (
-        <main className="flex flex-1 flex-col items-center justify-center text-center">
+        <div className="flex flex-1 flex-col items-center justify-center text-center">
           <p role="alert" className="text-die dark:text-rose-400">
             {errorMessage}
           </p>
@@ -468,12 +469,12 @@ export default function QuizScreen({
           >
             Try again
           </button>
-        </main>
+        </div>
       )}
 
       {phase === "ready" && (
         <>
-          <main className="flex flex-1 flex-col items-center justify-center text-center">
+          <div className="flex flex-1 flex-col items-center justify-center text-center">
             <h2 className="text-5xl font-bold">Ready?</h2>
             <p className="mt-4 text-lg text-stone-500 dark:text-stone-400">
               {total} words · {modeLabel}
@@ -521,7 +522,7 @@ export default function QuizScreen({
                 Back to regular practice
               </button>
             )}
-          </main>
+          </div>
 
           <button
             type="button"
@@ -537,7 +538,7 @@ export default function QuizScreen({
       )}
 
       {phase === "done" && (
-        <main className="flex flex-1 flex-col items-center justify-center text-center">
+        <div className="flex flex-1 flex-col items-center justify-center text-center">
           <p className="text-sm uppercase tracking-widest text-stone-500 dark:text-stone-400">
             Round complete
           </p>
@@ -673,12 +674,12 @@ export default function QuizScreen({
               Back to regular practice
             </button>
           )}
-        </main>
+        </div>
       )}
 
       {inRound && question && (
         <>
-          <main className="flex flex-1 flex-col items-center justify-center py-6 text-center">
+          <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
             <p className="text-sm text-stone-500 dark:text-stone-400">
               {index + 1} / {total}
               {question.level ? ` · ${question.level}` : ""}
@@ -759,7 +760,7 @@ export default function QuizScreen({
                 </>
               )}
             </div>
-          </main>
+          </div>
 
           {showContinue ? (
             <button
@@ -793,6 +794,6 @@ export default function QuizScreen({
           )}
         </>
       )}
-    </div>
+    </main>
   );
 }
