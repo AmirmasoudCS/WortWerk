@@ -24,6 +24,29 @@ def is_local(url: str) -> bool:
     return urlparse(url).hostname in LOCAL_HOSTS
 
 
+def harmful_errors(stderr: str) -> list[str]:
+    """Return the pg_restore errors that matter.
+
+    A dump made by a newer PostgreSQL than the server it is restored into
+    contains settings the older server does not know (for example
+    transaction_timeout). Failing SET commands like that change nothing in
+    the data, so they are not counted.
+    """
+
+    blocks = [block for block in stderr.split("pg_restore: error:") if block.strip()][
+        1 if not stderr.lstrip().startswith("pg_restore: error:") else 0 :
+    ]
+
+    return [
+        block.strip()
+        for block in blocks
+        if not (
+            "unrecognized configuration parameter" in block and "Command was: SET " in block
+        )
+        and "errors ignored on restore" not in block
+    ]
+
+
 def describe(path: Path) -> str:
     """Return a short line with the file name, date and size."""
 
@@ -51,7 +74,7 @@ def restore(url: str, dump: Path, folder: Path = BACKUP_FOLDER) -> Path:
         text=True,
     )
 
-    if result.returncode != 0:
+    if result.returncode != 0 and harmful_errors(result.stderr):
         raise BackupError(
             f"pg_restore reported problems: {result.stderr.strip()}\n"
             f"Your data before the restore is saved in {safety}."
