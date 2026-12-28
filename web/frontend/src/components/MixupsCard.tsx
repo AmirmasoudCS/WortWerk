@@ -49,7 +49,7 @@ export default function MixupsCard({ mixups }: Props) {
                         {pair.correct}
                       </span>
                     </div>
-                    <span className="pb-0.5 text-stone-400">vs.</span>
+                    <span className="pb-0.5 text-stone-500 dark:text-stone-400">vs.</span>
                     <div className="flex flex-col items-start gap-1">
                       <span className={CAPTION_CLASSES}>Your answer</span>
                       <span

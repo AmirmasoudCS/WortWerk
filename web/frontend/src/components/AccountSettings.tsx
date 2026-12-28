@@ -204,7 +204,7 @@ export default function AccountSettings({ onLogout }: Props) {
       <h2 className={SECTION_TITLE_CLASSES}>Account</h2>
 
       {notice && (
-        <p role="status" className="mt-4 text-sm font-medium text-emerald-600 dark:text-emerald-400">
+        <p role="status" className="mt-4 text-sm font-medium text-emerald-700 dark:text-emerald-400">
           {notice}
         </p>
       )}
@@ -221,7 +221,7 @@ export default function AccountSettings({ onLogout }: Props) {
           <button
             type="button"
             onClick={() => open("delete")}
-            className="w-full rounded-xl py-3 font-semibold text-rose-600 active:scale-[0.98] dark:text-rose-400"
+            className="w-full rounded-xl py-3 font-semibold text-rose-700 active:scale-[0.98] dark:text-rose-400"
           >
             Delete account
           </button>

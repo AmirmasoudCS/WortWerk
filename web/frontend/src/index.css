@@ -29,6 +29,15 @@ html.dark {
   --page: color-mix(in srgb, var(--accent) 12%, #0c0a09);
 }
 
+/* Placeholder text: the browser default is too faint on dark inputs. */
+::placeholder {
+  color: #78716c;
+}
+
+html.dark ::placeholder {
+  color: #a8a29e;
+}
+
 /* Accent colours: --accent is the fill, --accent-text is the accent used as text. */
 html[data-accent="blue"] { --accent: #1d4ed8; --accent-text: #1d4ed8; }
 html.dark[data-accent="blue"] { --accent-text: #60a5fa; }
@@ -60,7 +69,7 @@ html.dark[data-accent="sky"] { --accent-text: #38bdf8; }
 html[data-accent="fuchsia"] { --accent: #a21caf; --accent-text: #a21caf; }
 html.dark[data-accent="fuchsia"] { --accent-text: #e879f9; }
 
-html[data-accent="lime"] { --accent: #4d7c0f; --accent-text: #4d7c0f; }
+html[data-accent="lime"] { --accent: #4d7c0f; --accent-text: #3f6212; }
 html.dark[data-accent="lime"] { --accent-text: #a3e635; }
 
 html[data-accent="slate"] { --accent: #475569; --accent-text: #475569; }

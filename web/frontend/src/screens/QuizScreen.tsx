@@ -45,7 +45,7 @@ const KEY_ARTICLES: Record<string, Article> = {
 };
 
 const KEY_HINT_CLASSES =
-  "ml-3 hidden rounded-md border border-current/40 px-2 py-0.5 align-middle text-sm font-semibold opacity-70 md:inline-block";
+  "ml-3 hidden rounded-md border border-current/40 px-2 py-0.5 align-middle text-sm font-semibold md:inline-block";
 
 type Phase =
   | "loading"
@@ -544,7 +544,7 @@ export default function QuizScreen({
           </p>
           <p className="mt-3 text-7xl font-bold">
             {correctCount}
-            <span className="text-stone-400">/{total}</span>
+            <span className="text-stone-500 dark:text-stone-400">/{total}</span>
           </p>
           <p className="mt-2 text-stone-500 dark:text-stone-400">
             {Math.round((correctCount / total) * 100)}% correct
