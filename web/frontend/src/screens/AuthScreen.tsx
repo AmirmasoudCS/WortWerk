@@ -168,7 +168,7 @@ export default function AuthScreen({ onAuthenticated }: Props) {
             <button
               type="button"
               onClick={() => setMode("privacy")}
-              className="mt-6 text-center text-sm text-stone-400 underline-offset-4 hover:underline dark:text-stone-500"
+              className="mt-6 text-center text-sm text-stone-500 underline-offset-4 hover:underline dark:text-stone-400"
             >
               Privacy
             </button>
