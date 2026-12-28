@@ -2,3 +2,4 @@ fastapi
 uvicorn[standard]
 tzdata
 psycopg[binary,pool]
+fsrs>=6.3,<7
