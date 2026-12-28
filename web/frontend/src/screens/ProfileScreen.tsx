@@ -495,7 +495,7 @@ function ActivityChart({
         {days.map((day) => (
           <span
             key={day.date}
-            className="flex-1 text-center text-[10px] text-stone-400"
+            className="flex-1 text-center text-[10px] text-stone-500 dark:text-stone-400"
           >
             {new Date(`${day.date}T00:00:00Z`).toLocaleDateString("en", {
               weekday: "narrow",
