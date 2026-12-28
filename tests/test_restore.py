@@ -5,7 +5,7 @@ import time
 import pytest
 
 from scripts.backup import backup
-from scripts.restore import is_local, list_backups, restore
+from scripts.restore import harmful_errors, is_local, list_backups, restore
 from tests.conftest import TEST_URL
 
 
@@ -49,3 +49,26 @@ def test_restore_brings_the_data_back(db, words, tmp_path):
 
     assert safety.name.startswith("before-restore-")
     assert db.fetch_one("SELECT COUNT(*) AS count FROM vocabulary")["count"] == count
+
+
+NEWER_CLIENT = """pg_restore: error: could not execute query: ERROR:  unrecognized configuration parameter "transaction_timeout"
+Command was: SET transaction_timeout = 0;
+pg_restore: warning: errors ignored on restore: 1"""
+
+
+def test_settings_unknown_to_an_older_server_are_not_harmful():
+    """A dump from a newer PostgreSQL still restores into an older one."""
+
+    assert harmful_errors(NEWER_CLIENT) == []
+
+
+def test_real_restore_errors_are_still_reported():
+    """Only the harmless SET errors are ignored."""
+
+    stderr = NEWER_CLIENT + """
+pg_restore: error: could not execute query: ERROR:  relation "users" already exists
+Command was: CREATE TABLE public.users (id integer);"""
+
+    problems = harmful_errors(stderr)
+
+    assert len(problems) == 1 and "already exists" in problems[0]

@@ -22,7 +22,9 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        # Keep this at least as new as the pg_dump of the runner (see the
+        # restore test), because older servers do not know newer dump settings.
+        image: postgres:18
         env:
           POSTGRES_USER: wortwerk
           POSTGRES_PASSWORD: wortwerk
