@@ -2,7 +2,6 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 
 from config.paths import ROOT
 from src.gamification.daily import InvalidDailySettingError
@@ -29,6 +28,7 @@ from src.vocabulary.repository import (
     InvalidLevelError,
 )
 from web.api.security import ensure_secret
+from web.api.static import FrontendFiles
 from web.api.routes import auth, gamification, hints, practice, stats
 
 
@@ -116,6 +116,6 @@ async def health() -> dict:
 if FRONTEND_DIST.exists():
     app.mount(
         "/",
-        StaticFiles(directory=FRONTEND_DIST, html=True),
+        FrontendFiles(directory=FRONTEND_DIST, html=True),
         name="frontend",
     )
