@@ -1,8 +1,13 @@
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 type Rgb = [number, number, number];
 
-const css = __INDEX_CSS__;
+// The stylesheet is read directly (test.css is off, so CSS imports would be empty).
+// The tests run from web/frontend, both on your machine and in CI.
+const css = readFileSync("src/index.css", "utf-8");
 
 const MINIMUM = 4.5; // WCAG AA for normal text
 
