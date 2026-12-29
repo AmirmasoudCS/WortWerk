@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 
 import { login, register } from "../api";
 import type { User } from "../api";
+import { ARTICLE_TEXT } from "../theme";
 import { useSlow } from "../useSlow";
 import PrivacyPolicy from "../components/PrivacyPolicy";
 import RecoveryCodePanel from "../components/RecoveryCodePanel";
@@ -63,9 +64,9 @@ export default function AuthScreen({ onAuthenticated }: Props) {
         </h1>
 
         <p className="mt-2 text-center text-stone-500 dark:text-stone-400">
-          <span className="font-semibold text-der">der</span>,{" "}
-          <span className="font-semibold text-die">die</span> or{" "}
-          <span className="font-semibold text-das">das</span>?
+          <span className={`font-semibold ${ARTICLE_TEXT.der}`}>der</span>,{" "}
+          <span className={`font-semibold ${ARTICLE_TEXT.die}`}>die</span> or{" "}
+          <span className={`font-semibold ${ARTICLE_TEXT.das}`}>das</span>?
         </p>
 
         {pending ? (
