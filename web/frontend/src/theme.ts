@@ -13,3 +13,11 @@ export const ARTICLE_BARS: Record<Article, string> = {
   die: "bg-die",
   das: "bg-das",
 };
+
+// The article colour as text. The fixed colours are too dark to read on the
+// dark theme, so it switches to a lighter tint of the same colour there.
+export const ARTICLE_TEXT: Record<Article, string> = {
+  der: "text-der dark:text-blue-400",
+  die: "text-die dark:text-rose-400",
+  das: "text-das dark:text-green-400",
+};
