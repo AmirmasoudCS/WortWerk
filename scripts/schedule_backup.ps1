@@ -1,5 +1,7 @@
-# Makes Windows run the database backup every day at 20:00.
-# If the laptop was off at that time, it runs as soon as possible afterwards.
+# Makes Windows try the database backup every hour and at log-in.
+# The script itself decides whether a backup is due (--if-due 20 means: only
+# when the newest one is older than 20 hours), so most runs do nothing. A run
+# that is cut off by power or network is simply repeated at the next chance.
 # Run once: powershell -ExecutionPolicy Bypass -File scripts\schedule_backup.ps1
 
 $root = Split-Path $PSScriptRoot -Parent
@@ -10,9 +12,20 @@ if (-not (Test-Path $python)) {
     exit 1
 }
 
-$action = New-ScheduledTaskAction -Execute $python -Argument "-m scripts.backup" -WorkingDirectory $root
-$trigger = New-ScheduledTaskTrigger -Daily -At 8pm
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable
+$action = New-ScheduledTaskAction -Execute $python -Argument "-m scripts.backup --if-due 20" -WorkingDirectory $root
 
-Register-ScheduledTask -TaskName "WortWerk backup" -Action $action -Trigger $trigger -Settings $settings -Force
+$hourly = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Hours 1) -RepetitionDuration (New-TimeSpan -Days 3650)
+$atLogOn = New-ScheduledTaskTrigger -AtLogOn
+
+$settings = New-ScheduledTaskSettingsSet `
+    -StartWhenAvailable `
+    -AllowStartIfOnBatteries `
+    -DontStopIfGoingOnBatteries `
+    -RunOnlyIfNetworkAvailable `
+    -MultipleInstances IgnoreNew `
+    -ExecutionTimeLimit (New-TimeSpan -Hours 1) `
+    -RestartCount 3 `
+    -RestartInterval (New-TimeSpan -Minutes 10)
+
+Register-ScheduledTask -TaskName "WortWerk backup" -Action $action -Trigger @($hourly, $atLogOn) -Settings $settings -Force
 Write-Host "Done. Backups are saved in $root\backups"

@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -15,10 +16,18 @@ BACKUP_FOLDER = ROOT / "backups"
 DEFAULT_ENV_FILE = ROOT / ".env.neon"
 DEFAULT_KEEP_DAYS = 30
 ALWAYS_KEEP = 5
+LOCK_NAME = ".backup.lock"
+LOCK_STALE_SECONDS = 2 * 3600
+DEFAULT_ATTEMPTS = 3
+DEFAULT_WAIT_SECONDS = 60
 
 
 class BackupError(Exception):
     """Raised when a backup cannot be made."""
+
+
+class BackupBusyError(BackupError):
+    """Raised when another backup is running at the moment."""
 
 
 def find_tool(name: str) -> str:
@@ -108,19 +117,119 @@ def backup(
     return target
 
 
+def newest_backup_age_hours(folder: Path) -> float | None:
+    """Return the age of the newest finished backup in hours, or None if there is none."""
+
+    dumps = list(folder.glob("wortwerk-*.dump"))
+
+    if not dumps:
+        return None
+
+    return (time.time() - max(path.stat().st_mtime for path in dumps)) / 3600
+
+
+def clean_partials(folder: Path) -> int:
+    """Delete unfinished backups left behind by a run that was cut off."""
+
+    leftovers = list(folder.glob("*.partial"))
+
+    for path in leftovers:
+        path.unlink(missing_ok=True)
+
+    return len(leftovers)
+
+
+@contextmanager
+def backup_lock(folder: Path):
+    """Allow only one backup at a time; a lock left by a crashed run expires."""
+
+    folder.mkdir(parents=True, exist_ok=True)
+    lock = folder / LOCK_NAME
+
+    for _ in range(2):
+        try:
+            handle = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        except FileExistsError:
+            if time.time() - lock.stat().st_mtime < LOCK_STALE_SECONDS:
+                raise BackupBusyError("Another backup is running.") from None
+
+            lock.unlink(missing_ok=True)
+    else:
+        raise BackupBusyError("Another backup is running.")
+
+    try:
+        os.close(handle)
+        yield
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+def run(
+    url: str,
+    folder: Path = BACKUP_FOLDER,
+    if_due_hours: float | None = None,
+    attempts: int = DEFAULT_ATTEMPTS,
+    wait_seconds: float = DEFAULT_WAIT_SECONDS,
+    keep_days: int = DEFAULT_KEEP_DAYS,
+) -> Path | None:
+    """Make a backup unless a recent one exists, trying again if it fails.
+
+    A run that was cut off (power, network, closed window) leaves at most a
+    .partial file, which the next run removes. Returns the new backup, or
+    None when no backup was needed.
+    """
+
+    with backup_lock(folder):
+        clean_partials(folder)
+
+        age = newest_backup_age_hours(folder)
+
+        if if_due_hours is not None and age is not None and age < if_due_hours:
+            return None
+
+        for attempt in range(1, attempts + 1):
+            try:
+                return backup(url, folder=folder, keep_days=keep_days)
+            except BackupError:
+                if attempt == attempts:
+                    raise
+
+                time.sleep(wait_seconds)
+
+    return None
+
+
 def main() -> int:
     """Make one backup and report where it was saved."""
 
     parser = argparse.ArgumentParser(description="Save a backup of the WortWerk database.")
     parser.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE)
     parser.add_argument("--keep-days", type=int, default=DEFAULT_KEEP_DAYS)
+    parser.add_argument(
+        "--if-due",
+        type=float,
+        metavar="HOURS",
+        help="Only back up when the newest backup is older than this (for scheduled runs).",
+    )
     arguments = parser.parse_args()
 
     try:
-        path = backup(read_database_url(arguments.env_file), keep_days=arguments.keep_days)
+        path = run(
+            read_database_url(arguments.env_file),
+            if_due_hours=arguments.if_due,
+            keep_days=arguments.keep_days,
+        )
+    except BackupBusyError as error:
+        print(f"Skipped: {error}")
+        return 0
     except BackupError as error:
         print(f"Backup failed: {error}", file=sys.stderr)
         return 1
+
+    if path is None:
+        print(f"A backup newer than {arguments.if_due:g} hours exists; nothing to do.")
+        return 0
 
     print(f"Backup saved: {path} ({path.stat().st_size // 1024} KB)")
     return 0
