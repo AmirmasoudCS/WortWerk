@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { ARTICLE_TEXT } from "./theme";
+
 type Rgb = [number, number, number];
 
 // The stylesheet is read directly (test.css is off, so CSS imports would be empty).
@@ -107,5 +109,37 @@ describe("theme contrast", () => {
     expect(contrast(toRgb("#78716c"), [255, 255, 255])).toBeGreaterThanOrEqual(MINIMUM);
     expect(contrast(toRgb("#a8a29e"), toRgb(DARK_CARD))).toBeGreaterThanOrEqual(MINIMUM);
     expect(css).toContain("::placeholder");
+  });
+
+  it("article words used as text are readable in both themes", () => {
+    // Tailwind colours that the dark-mode classes in ARTICLE_TEXT stand for.
+    const tints: Record<string, string> = {
+      "blue-400": "#60a5fa",
+      "rose-400": "#fb7185",
+      "green-400": "#4ade80",
+    };
+    const fixed: Record<string, string> = {
+      der: /--color-der:\s*(#[0-9a-f]{6})/.exec(css)?.[1] ?? "",
+      die: /--color-die:\s*(#[0-9a-f]{6})/.exec(css)?.[1] ?? "",
+      das: /--color-das:\s*(#[0-9a-f]{6})/.exec(css)?.[1] ?? "",
+    };
+
+    for (const [article, classes] of Object.entries(ARTICLE_TEXT)) {
+      const tint = tints[/dark:text-([a-z]+-\d+)/.exec(classes)?.[1] ?? ""];
+
+      expect(tint, `${article} needs a lighter text colour for the dark theme`).toBeDefined();
+      expect(contrast(toRgb(fixed[article]), toRgb(LIGHT_PAGE))).toBeGreaterThanOrEqual(MINIMUM);
+
+      // The dark page is a mix with the accent, so check it for every accent.
+      for (const accent of Object.values(accents)) {
+        const page = mix(toRgb(accent.fill), toRgb(DARK_PAGE), 0.12);
+
+        expect(contrast(toRgb(tint), page)).toBeGreaterThanOrEqual(MINIMUM);
+      }
+
+      expect(contrast(toRgb(tint), toRgb(DARK_CARD))).toBeGreaterThanOrEqual(MINIMUM);
+      // The fixed colours would not pass on the dark theme, which is why the tint exists.
+      expect(contrast(toRgb(fixed[article]), toRgb(DARK_CARD))).toBeLessThan(MINIMUM);
+    }
   });
 });
