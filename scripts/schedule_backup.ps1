@@ -15,7 +15,8 @@ if (-not (Test-Path $python)) {
 $action = New-ScheduledTaskAction -Execute $python -Argument "-m scripts.backup --if-due 20" -WorkingDirectory $root
 
 $hourly = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Hours 1) -RepetitionDuration (New-TimeSpan -Days 3650)
-$atLogOn = New-ScheduledTaskTrigger -AtLogOn
+# Only for the current user: a log-on trigger for every user needs administrator rights.
+$atLogOn = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 
 $settings = New-ScheduledTaskSettingsSet `
     -StartWhenAvailable `
@@ -27,5 +28,13 @@ $settings = New-ScheduledTaskSettingsSet `
     -RestartCount 3 `
     -RestartInterval (New-TimeSpan -Minutes 10)
 
-Register-ScheduledTask -TaskName "WortWerk backup" -Action $action -Trigger @($hourly, $atLogOn) -Settings $settings -Force
-Write-Host "Done. Backups are saved in $root\backups"
+try {
+    Register-ScheduledTask -TaskName "WortWerk backup" -Action $action -Trigger @($hourly, $atLogOn) -Settings $settings -Force -ErrorAction Stop | Out-Null
+}
+catch {
+    Write-Error "The task could not be registered: $($_.Exception.Message)"
+    Write-Host "If it says access is denied, open PowerShell with Run as administrator and run this script again."
+    exit 1
+}
+
+Write-Host "Done. The task 'WortWerk backup' runs every hour and at log-in. Backups are saved in $root\backups"
